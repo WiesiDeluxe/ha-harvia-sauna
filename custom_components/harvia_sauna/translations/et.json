@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Planeeritud algus"
       },
+      "estimated_heat_up_time": {
+        "name": "Hinnanguline kuumenemisaeg"
+      },
       "last_session_energy": {
         "name": "Viimase seansi energia"
       },

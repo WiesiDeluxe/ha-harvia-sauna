@@ -228,6 +228,7 @@ HEATING_BUCKET_MAX_C = 110
 HEATING_ESTIMATE_MIN_C = -30       # a colder reading is taken for a bad sensor
 HEATING_LEARN_CEILING_BELOW_TARGET_C = 3.0  # exclude thermostat zone
 HEATING_EXTRAPOLATION_DECAY = 0.9  # rate multiplier per unknown bucket
+HEATING_LAUNCH_END_C = 30           # below: slow start, stones still cold
 HEATING_DIP_TOLERANCE_C = 0.5      # in-bucket dip > this discards bucket
 
 # Seed profiles by heater stone-mass class (validated against measured

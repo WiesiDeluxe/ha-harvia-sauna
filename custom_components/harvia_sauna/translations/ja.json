@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "予定開始時刻"
       },
+      "estimated_heat_up_time": {
+        "name": "推定加熱時間"
+      },
       "last_session_energy": {
         "name": "前回セッションのエネルギー"
       },

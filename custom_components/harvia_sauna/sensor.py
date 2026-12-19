@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+import math
 from typing import Callable
 
 from homeassistant.components.sensor import (
@@ -96,6 +97,15 @@ SENSOR_DESCRIPTIONS: list[HarviaSensorDescription] = [
         translation_key="planned_start",
         device_class=SensorDeviceClass.TIMESTAMP,
         icon="mdi:clock-start",
+        value_fn=lambda d: None,  # filled by coordinator-level sensor below
+    ),
+    # The learned model's minutes from now to the target (issue #24)
+    HarviaSensorDescription(
+        key="estimated_heat_up_time",
+        translation_key="estimated_heat_up_time",
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        device_class=SensorDeviceClass.DURATION,
+        icon="mdi:chart-bell-curve-cumulative",
         value_fn=lambda d: None,  # filled by coordinator-level sensor below
     ),
     HarviaSensorDescription(
@@ -437,6 +447,10 @@ async def async_setup_entry(
                 entities.append(
                     HarviaPlannedStartSensor(coordinator, device_id, description)
                 )
+            elif description.key == "estimated_heat_up_time":
+                entities.append(
+                    HarviaHeatUpEstimateSensor(coordinator, device_id, description)
+                )
             elif description.key in RESTORABLE_SESSION_KEYS:
                 entities.append(
                     HarviaSessionSensor(coordinator, device_id, description)
@@ -585,6 +599,57 @@ class HarviaPlannedStartSensor(HarviaSensor):
             attrs["model_calibrated"] = model.calibrated
             attrs["model_samples"] = model.samples_total
         return attrs or None
+
+
+class HarviaHeatUpEstimateSensor(HarviaSensor):
+    """Minutes the sauna needs from its current temperature to the target.
+
+    The learned heating model's estimate, the one smart preheat plans with,
+    without the preheat buffer. It has a value while the heater is off (how
+    long a start now would take) and counts down while it heats.
+    """
+
+    _last_ref_temp: float | None = None
+
+    def _span(self) -> tuple[float, float] | None:
+        """Return (current reference temperature, target) in °C."""
+        device = self._get_device_data()
+        if device is None or device.target_temp is None:
+            return None
+        ref = self.coordinator._get_external_temp_c(device)
+        if ref is None:
+            if device._ext_sensor_holding:
+                # External sensor briefly gone: keep its last reading instead
+                # of jumping to the internal sensor and back.
+                ref = self._last_ref_temp
+            else:
+                ref = device.current_temp
+        if ref is None or not math.isfinite(ref):  # a template can say "nan"
+            return None
+        self._last_ref_temp = float(ref)
+        return self._last_ref_temp, float(device.target_temp)
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the estimate in whole minutes, 0 at or above the target."""
+        model = getattr(self.coordinator, "heating_model", None)
+        span = self._span()
+        if model is None or span is None:
+            return None
+        minutes = model.estimate_minutes(*span)
+        return None if minutes is None else round(minutes)
+
+    @property
+    def extra_state_attributes(self) -> dict | None:
+        """Say how much of the estimate rests on measured heat-ups."""
+        model = getattr(self.coordinator, "heating_model", None)
+        if model is None:
+            return None
+        span = self._span()
+        return {
+            "learned_percent": model.learned_percent(*span) if span else None,
+            "model_samples": model.samples_total,
+        }
 
 
 class HarviaStatsSensor(HarviaSensor, RestoreEntity):

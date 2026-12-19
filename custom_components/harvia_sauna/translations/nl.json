@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Geplande start"
       },
+      "estimated_heat_up_time": {
+        "name": "Geschatte opwarmtijd"
+      },
       "last_session_energy": {
         "name": "Energie laatste sessie"
       },

@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Plánovaný start"
       },
+      "estimated_heat_up_time": {
+        "name": "Odhadovaná doba zahřívání"
+      },
       "last_session_energy": {
         "name": "Energie poslední relace"
       },

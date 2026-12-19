@@ -2,83 +2,83 @@
   "config": {
     "step": {
       "user": {
-        "title": "Harvia ì¬ì°ë",
-        "description": "ì»¨í¸ë¡¤ë¬ ì íì ì ííê³  ìê²© ì¦ëªì ìë ¥íì¸ì.",
+        "title": "Harvia 사우나",
+        "description": "컨트롤러 유형을 선택하고 자격 증명을 입력하세요.",
         "data": {
-          "username": "ì´ë©ì¼",
-          "password": "ë¹ë°ë²í¸",
-          "api_provider": "API ê³µê¸ì"
+          "username": "이메일",
+          "password": "비밀번호",
+          "api_provider": "API 공급자"
         }
       },
       "heater": {
-        "title": "íí° ì¤ì ",
-        "description": "ì¬ì°ë íí° ëª¨ë¸ê³¼ ì¶ë ¥ì ì ííì¸ì. ì¬ë°ë¥¸ ê¸°ê¸° ì ë³´ë¥¼ íìíë ë° ëìì´ ëë©° ëì¤ì ë³ê²½í  ì ììµëë¤.",
+        "title": "히터 설정",
+        "description": "사우나 히터 모델과 출력을 선택하세요. 올바른 기기 정보를 표시하는 데 도움이 되며 나중에 변경할 수 있습니다.",
         "data": {
-          "heater_model": "íí° ëª¨ë¸",
-          "heater_power": "íí° ì¶ë ¥ (kW)"
+          "heater_model": "히터 모델",
+          "heater_power": "히터 출력 (kW)"
         }
       },
       "reauth_confirm": {
-        "title": "Harvia ì¬ì°ë ì¬ì¸ì¦",
-        "description": "ìë°ì´í¸ë MyHarvia ìê²© ì¦ëªì ìë ¥íì¸ì.",
+        "title": "Harvia 사우나 재인증",
+        "description": "업데이트된 MyHarvia 자격 증명을 입력하세요.",
         "data": {
-          "username": "ì´ë©ì¼",
-          "password": "ë¹ë°ë²í¸"
+          "username": "이메일",
+          "password": "비밀번호"
         }
       },
       "reconfigure": {
-        "title": "Harvia ì¬ì°ë ì¬ì¤ì ",
-        "description": "íí° ëª¨ë¸ê³¼ ì¶ë ¥ì ìë°ì´í¸íì¸ì.",
+        "title": "Harvia 사우나 재설정",
+        "description": "히터 모델과 출력을 업데이트하세요.",
         "data": {
-          "heater_model": "íí° ëª¨ë¸",
-          "heater_power": "íí° ì¶ë ¥ (kW)",
-          "password": "ì ë¹ë°ë²í¸ (ë³ê²½íì§ ìì¼ë©´ ë¹ìëì¸ì)",
-          "username": "ì´ë©ì¼"
+          "heater_model": "히터 모델",
+          "heater_power": "히터 출력 (kW)",
+          "password": "새 비밀번호 (변경하지 않으면 비워두세요)",
+          "username": "이메일"
         }
       }
     },
     "error": {
-      "invalid_auth": "ìëª»ë ìê²© ì¦ëªìëë¤. MyHarvia ì± ë¡ê·¸ì¸ì íì¸íì¸ì.",
-      "cannot_connect": "MyHarvia í´ë¼ì°ëì ì°ê²°í  ì ììµëë¤. ëì¤ì ë¤ì ìëíì¸ì.",
-      "unknown": "ììì¹ ëª»í ì¤ë¥ê° ë°ìíìµëë¤.",
-      "password_required": "ì¬ì©ì ì´ë¦ ë³ê²½ ì ë¹ë°ë²í¸ê° íìí©ëë¤."
+      "invalid_auth": "잘못된 자격 증명입니다. MyHarvia 앱 로그인을 확인하세요.",
+      "cannot_connect": "MyHarvia 클라우드에 연결할 수 없습니다. 나중에 다시 시도하세요.",
+      "unknown": "예상치 못한 오류가 발생했습니다.",
+      "password_required": "사용자 이름 변경 시 비밀번호가 필요합니다."
     },
     "abort": {
-      "already_configured": "ì´ ê³ì ì ì´ë¯¸ ì¤ì ëì´ ììµëë¤.",
-      "reauth_successful": "ì¬ì¸ì¦ì ì±ê³µíìµëë¤.",
-      "reconfigure_successful": "ì¬ì¤ì ì ì±ê³µíìµëë¤."
+      "already_configured": "이 계정은 이미 설정되어 있습니다.",
+      "reauth_successful": "재인증에 성공했습니다.",
+      "reconfigure_successful": "재설정에 성공했습니다."
     }
   },
   "entity": {
     "climate": {
       "thermostat": {
-        "name": "ì¨ë ì¡°ì ê¸°"
+        "name": "온도 조절기"
       }
     },
     "switch": {
       "power": {
-        "name": "ì ì"
+        "name": "전원"
       },
       "light": {
-        "name": "ì¡°ëª"
+        "name": "조명"
       },
       "fan": {
-        "name": "í¬"
+        "name": "팬"
       },
       "steamer": {
-        "name": "ì¤í ë°ìê¸°"
+        "name": "스팀 발생기"
       },
       "aroma": {
-        "name": "ìë¡ë§"
+        "name": "아로마"
       },
       "auto_light": {
-        "name": "ìë ì¡°ëª"
+        "name": "자동 조명"
       },
       "auto_fan": {
-        "name": "ìë í¬"
+        "name": "자동 팬"
       },
       "dehumidifier": {
-        "name": "ì ìµê¸°"
+        "name": "제습기"
       },
       "ambilight": {
         "name": "앰비라이트"
@@ -89,43 +89,43 @@
     },
     "sensor": {
       "current_temperature": {
-        "name": "ì¨ë"
+        "name": "온도"
       },
       "humidity": {
-        "name": "ìµë"
+        "name": "습도"
       },
       "target_temperature": {
-        "name": "ëª©í ì¨ë"
+        "name": "목표 온도"
       },
       "remaining_time": {
-        "name": "ë¨ì ìê°"
+        "name": "남은 시간"
       },
       "heat_up_time": {
-        "name": "ìì´ ìê°"
+        "name": "예열 시간"
       },
       "wifi_rssi": {
-        "name": "WiFi ì í¸"
+        "name": "WiFi 신호"
       },
       "status_codes": {
-        "name": "ìí ì½ë"
+        "name": "상태 코드"
       },
       "aroma_level": {
-        "name": "ìë¡ë§ ë ë²¨"
+        "name": "아로마 레벨"
       },
       "ph1_relay_counter": {
-        "name": "1ì ë¦´ë ì´ ì£¼ê¸°"
+        "name": "1상 릴레이 주기"
       },
       "ph2_relay_counter": {
-        "name": "2ì ë¦´ë ì´ ì£¼ê¸°"
+        "name": "2상 릴레이 주기"
       },
       "ph3_relay_counter": {
-        "name": "3ì ë¦´ë ì´ ì£¼ê¸°"
+        "name": "3상 릴레이 주기"
       },
       "heat_on_counter": {
-        "name": "ê°ì´ ì£¼ê¸°"
+        "name": "가열 주기"
       },
       "steam_on_counter": {
-        "name": "ì¤í ì£¼ê¸°"
+        "name": "스팀 주기"
       },
       "power": {
         "name": "전력 (추정)"
@@ -134,43 +134,43 @@
         "name": "에너지 소비 (추정)"
       },
       "last_session_duration": {
-        "name": "ë§ì§ë§ ì¸ì ìê°"
+        "name": "마지막 세션 시간"
       },
       "last_session_max_temp": {
-        "name": "ë§ì§ë§ ì¸ì ìµê³  ì¨ë"
+        "name": "마지막 세션 최고 온도"
       },
       "sessions_today": {
-        "name": "ì¤ë ì¸ì ì"
+        "name": "오늘 세션 수"
       },
       "temp_trend": {
-        "name": "ì¨ë ì¶ì¸"
+        "name": "온도 추세"
       },
       "heater_power_actual": {
-        "name": "íí° íì¬ ì ë ¥"
+        "name": "히터 현재 전력"
       },
       "main_sensor_temp": {
-        "name": "ë©ì¸ ì¼ì ì¨ë"
+        "name": "메인 센서 온도"
       },
       "ext_sensor_temp": {
-        "name": "ì¸ë¶ ì¼ì ì¨ë"
+        "name": "외부 센서 온도"
       },
       "panel_temp": {
-        "name": "í¨ë ì¨ë"
+        "name": "패널 온도"
       },
       "total_sessions": {
-        "name": "ì´ ì¸ì ì"
+        "name": "총 세션 수"
       },
       "total_bathing_hours": {
-        "name": "ì´ ì¬ì°ë ìê°"
+        "name": "총 사우나 시간"
       },
       "total_hours": {
-        "name": "ì´ ê°ë ìê°"
+        "name": "총 가동 시간"
       },
       "active_profile": {
-        "name": "íì± íë¡í"
+        "name": "활성 프로필"
       },
       "on_time": {
-        "name": "ì¸ì ìê°"
+        "name": "세션 시간"
       },
       "time_to_ready": {
         "name": "준비까지 남은 시간"
@@ -180,6 +180,9 @@
       },
       "planned_start": {
         "name": "예정된 시작"
+      },
+      "estimated_heat_up_time": {
+        "name": "예상 예열 시간"
       },
       "last_session_energy": {
         "name": "마지막 세션 에너지"
@@ -196,22 +199,22 @@
     },
     "binary_sensor": {
       "door": {
-        "name": "ëì´"
+        "name": "도어"
       },
       "heat_on": {
-        "name": "ê°ì´ ì¤"
+        "name": "가열 중"
       },
       "steam_on": {
-        "name": "ì¤í ìë ì¤"
+        "name": "스팀 작동 중"
       },
       "safety_relay": {
-        "name": "ìì  ë¦´ë ì´"
+        "name": "안전 릴레이"
       },
       "screen_lock": {
-        "name": "íë©´ ì ê¸"
+        "name": "화면 잠금"
       },
       "remote_allowed": {
-        "name": "ìê²© ì ì´ íì©"
+        "name": "원격 제어 허용"
       },
       "ready": {
         "name": "준비됨"
@@ -222,13 +225,13 @@
     },
     "number": {
       "target_humidity": {
-        "name": "ëª©í ìµë"
+        "name": "목표 습도"
       },
       "aroma_level_set": {
-        "name": "ìë¡ë§ ë ë²¨"
+        "name": "아로마 레벨"
       },
       "on_time": {
-        "name": "ì¸ì ìê°"
+        "name": "세션 시간"
       }
     },
     "datetime": {

@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Suunniteltu aloitus"
       },
+      "estimated_heat_up_time": {
+        "name": "Arvioitu lämpenemisaika"
+      },
       "last_session_energy": {
         "name": "Edellisen kerran energia"
       },

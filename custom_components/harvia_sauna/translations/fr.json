@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Démarrage planifié"
       },
+      "estimated_heat_up_time": {
+        "name": "Temps de chauffe estimé"
+      },
       "last_session_energy": {
         "name": "Énergie dernière séance"
       },

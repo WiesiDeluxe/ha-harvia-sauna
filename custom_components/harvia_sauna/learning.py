@@ -50,6 +50,7 @@ from .const import (
     HEATING_ESTIMATE_MIN_C,
     HEATING_EWMA_ALPHA,
     HEATING_EXTRAPOLATION_DECAY,
+    HEATING_LAUNCH_END_C,
     HEATING_LEARN_CEILING_BELOW_TARGET_C,
     HEATING_RATE_MAX,
     HEATING_RATE_MIN,
@@ -332,7 +333,19 @@ class HeatingModel:
                 rate = self._learned[highest] * (
                     HEATING_EXTRAPOLATION_DECAY**steps
                 )
-                return max(rate, HEATING_RATE_MIN), "extrapolated"
+                # The decay alone is right near the top only. Steps are
+                # learned while heating, so during a first heat-up the
+                # highest one is the slow start, and its rate carried up to
+                # the target gave 329 min instead of 79 (b12 review, #24).
+                # So never go below the seed profile, scaled to this heater
+                # once a step past the slow start is known.
+                scale = 1.0
+                if highest >= HEATING_LAUNCH_END_C:
+                    scale = self._learned[highest] / _seed_rate(
+                        highest, self._heater_class
+                    )
+                profile = _seed_rate(bucket_floor, self._heater_class) * scale
+                return max(rate, profile, HEATING_RATE_MIN), "extrapolated"
         return _seed_rate(bucket_floor, self._heater_class), "seed"
 
     def estimate_minutes(
@@ -360,3 +373,27 @@ class HeatingModel:
             total_min += span / rate
             temp = segment_end
         return round(total_min, 1)
+
+    def learned_percent(
+        self, start_temp_c: float, target_temp_c: float
+    ) -> int | None:
+        """Share of the way from start to target that is covered by learned
+        rates, in percent of the degrees. None if there is no way to go.
+
+        `calibrated` is true after a single learned step and says little
+        about a whole heat-up; the rest of the estimate is seed rates or
+        extrapolation (#24).
+        """
+        start = max(start_temp_c, float(HEATING_ESTIMATE_MIN_C))
+        if start >= target_temp_c:
+            return None
+        learned = sum(
+            max(
+                0.0,
+                min(bucket + HEATING_BUCKET_SIZE_C, target_temp_c)
+                - max(bucket, start),
+            )
+            for bucket in self._learned
+        )
+        # Rounded down: 100 only when every degree is learned
+        return int(learned / (target_temp_c - start) * 100 + 1e-9)

@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Planerad start"
       },
+      "estimated_heat_up_time": {
+        "name": "Beräknad uppvärmningstid"
+      },
       "last_session_energy": {
         "name": "Energi senaste passet"
       },

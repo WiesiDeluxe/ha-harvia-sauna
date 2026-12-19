@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Tervezett indítás"
       },
+      "estimated_heat_up_time": {
+        "name": "Becsült felfűtési idő"
+      },
       "last_session_energy": {
         "name": "Utolsó alkalom energia"
       },

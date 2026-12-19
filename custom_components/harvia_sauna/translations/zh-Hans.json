@@ -2,83 +2,83 @@
   "config": {
     "step": {
       "user": {
-        "title": "Harvia æ¡æ¿",
-        "description": "éæ©æ§å¶å¨ç±»åå¹¶è¾å¥æ¨çç»å½å­æ®ã",
+        "title": "Harvia 桑拿",
+        "description": "选择控制器类型并输入您的登录凭据。",
         "data": {
-          "username": "çµå­é®ä»¶",
-          "password": "å¯ç ",
-          "api_provider": "API æä¾å"
+          "username": "电子邮件",
+          "password": "密码",
+          "api_provider": "API 提供商"
         }
       },
       "heater": {
-        "title": "å ç­å¨éç½®",
-        "description": "éæ©æ¡æ¿å ç­å¨åå·ååçãè¿æå©äºæ¾ç¤ºæ­£ç¡®çè®¾å¤ä¿¡æ¯ï¼ä¹åå¯ä»¥æ´æ¹ã",
+        "title": "加热器配置",
+        "description": "选择桑拿加热器型号和功率。这有助于显示正确的设备信息，之后可以更改。",
         "data": {
-          "heater_model": "å ç­å¨åå·",
-          "heater_power": "å ç­å¨åç (kW)"
+          "heater_model": "加热器型号",
+          "heater_power": "加热器功率 (kW)"
         }
       },
       "reauth_confirm": {
-        "title": "éæ°éªè¯ Harvia æ¡æ¿",
-        "description": "è¾å¥æ´æ°ç MyHarvia ç»å½å­æ®ã",
+        "title": "重新验证 Harvia 桑拿",
+        "description": "输入更新的 MyHarvia 登录凭据。",
         "data": {
-          "username": "çµå­é®ä»¶",
-          "password": "å¯ç "
+          "username": "电子邮件",
+          "password": "密码"
         }
       },
       "reconfigure": {
-        "title": "éæ°éç½® Harvia æ¡æ¿",
-        "description": "æ´æ°å ç­å¨åå·ååçã",
+        "title": "重新配置 Harvia 桑拿",
+        "description": "更新加热器型号和功率。",
         "data": {
-          "heater_model": "å ç­å¨åå·",
-          "heater_power": "å ç­å¨åç (kW)",
-          "password": "æ°å¯ç ï¼æªæ´æ¹è¯·çç©ºï¼",
-          "username": "çµå­é®ä»¶"
+          "heater_model": "加热器型号",
+          "heater_power": "加热器功率 (kW)",
+          "password": "新密码（未更改请留空）",
+          "username": "电子邮件"
         }
       }
     },
     "error": {
-      "invalid_auth": "å­æ®æ æãè¯·æ£æ¥æ¨ç MyHarvia åºç¨ç»å½ä¿¡æ¯ã",
-      "cannot_connect": "æ æ³è¿æ¥å° MyHarvia äºãè¯·ç¨åéè¯ã",
-      "unknown": "åçæå¤éè¯¯ã",
-      "password_required": "æ´æ¹ç¨æ·åæ¶éè¦å¯ç ã"
+      "invalid_auth": "凭据无效。请检查您的 MyHarvia 应用登录信息。",
+      "cannot_connect": "无法连接到 MyHarvia 云。请稍后重试。",
+      "unknown": "发生意外错误。",
+      "password_required": "更改用户名时需要密码。"
     },
     "abort": {
-      "already_configured": "æ­¤å¸æ·å·²éç½®ã",
-      "reauth_successful": "éæ°éªè¯æåã",
-      "reconfigure_successful": "éæ°éç½®æåã"
+      "already_configured": "此帐户已配置。",
+      "reauth_successful": "重新验证成功。",
+      "reconfigure_successful": "重新配置成功。"
     }
   },
   "entity": {
     "climate": {
       "thermostat": {
-        "name": "æ¸©æ§å¨"
+        "name": "温控器"
       }
     },
     "switch": {
       "power": {
-        "name": "çµæº"
+        "name": "电源"
       },
       "light": {
-        "name": "ç¯å"
+        "name": "灯光"
       },
       "fan": {
-        "name": "é£æ"
+        "name": "风扇"
       },
       "steamer": {
-        "name": "è¸æ±½åçå¨"
+        "name": "蒸汽发生器"
       },
       "aroma": {
-        "name": "é¦æ°"
+        "name": "香氛"
       },
       "auto_light": {
-        "name": "èªå¨ç¯å"
+        "name": "自动灯光"
       },
       "auto_fan": {
-        "name": "èªå¨é£æ"
+        "name": "自动风扇"
       },
       "dehumidifier": {
-        "name": "é¤æ¹¿å¨"
+        "name": "除湿器"
       },
       "ambilight": {
         "name": "流光溢彩"
@@ -89,43 +89,43 @@
     },
     "sensor": {
       "current_temperature": {
-        "name": "æ¸©åº¦"
+        "name": "温度"
       },
       "humidity": {
-        "name": "æ¹¿åº¦"
+        "name": "湿度"
       },
       "target_temperature": {
-        "name": "ç®æ æ¸©åº¦"
+        "name": "目标温度"
       },
       "remaining_time": {
-        "name": "å©ä½æ¶é´"
+        "name": "剩余时间"
       },
       "heat_up_time": {
-        "name": "å ç­æ¶é´"
+        "name": "加热时间"
       },
       "wifi_rssi": {
-        "name": "WiFi ä¿¡å·"
+        "name": "WiFi 信号"
       },
       "status_codes": {
-        "name": "ç¶æç "
+        "name": "状态码"
       },
       "aroma_level": {
-        "name": "é¦æ°ç­çº§"
+        "name": "香氛等级"
       },
       "ph1_relay_counter": {
-        "name": "ç¬¬1ç¸ç»§çµå¨å¨æ"
+        "name": "第1相继电器周期"
       },
       "ph2_relay_counter": {
-        "name": "ç¬¬2ç¸ç»§çµå¨å¨æ"
+        "name": "第2相继电器周期"
       },
       "ph3_relay_counter": {
-        "name": "ç¬¬3ç¸ç»§çµå¨å¨æ"
+        "name": "第3相继电器周期"
       },
       "heat_on_counter": {
-        "name": "å ç­å¨æ"
+        "name": "加热周期"
       },
       "steam_on_counter": {
-        "name": "è¸æ±½å¨æ"
+        "name": "蒸汽周期"
       },
       "power": {
         "name": "功率（估算）"
@@ -134,43 +134,43 @@
         "name": "能耗（估算）"
       },
       "last_session_duration": {
-        "name": "ä¸æ¬¡ä½¿ç¨æ¶é¿"
+        "name": "上次使用时长"
       },
       "last_session_max_temp": {
-        "name": "ä¸æ¬¡ä½¿ç¨æé«æ¸©åº¦"
+        "name": "上次使用最高温度"
       },
       "sessions_today": {
-        "name": "ä»æ¥ä½¿ç¨æ¬¡æ°"
+        "name": "今日使用次数"
       },
       "temp_trend": {
-        "name": "æ¸©åº¦è¶å¿"
+        "name": "温度趋势"
       },
       "heater_power_actual": {
-        "name": "å½åå ç­å¨åç"
+        "name": "当前加热器功率"
       },
       "main_sensor_temp": {
-        "name": "ä¸»ä¼ æå¨æ¸©åº¦"
+        "name": "主传感器温度"
       },
       "ext_sensor_temp": {
-        "name": "å¤é¨ä¼ æå¨æ¸©åº¦"
+        "name": "外部传感器温度"
       },
       "panel_temp": {
-        "name": "é¢æ¿æ¸©åº¦"
+        "name": "面板温度"
       },
       "total_sessions": {
-        "name": "æ»ä¼è¯æ°"
+        "name": "总会话数"
       },
       "total_bathing_hours": {
-        "name": "æ»æ¡æ¿æ¶é´"
+        "name": "总桑拿时间"
       },
       "total_hours": {
-        "name": "æ»è¿è¡æ¶é´"
+        "name": "总运行时间"
       },
       "active_profile": {
-        "name": "æ´»è·éç½®æä»¶"
+        "name": "活跃配置文件"
       },
       "on_time": {
-        "name": "ä½¿ç¨æ¶é´"
+        "name": "使用时间"
       },
       "time_to_ready": {
         "name": "距就绪时间"
@@ -180,6 +180,9 @@
       },
       "planned_start": {
         "name": "计划开始"
+      },
+      "estimated_heat_up_time": {
+        "name": "预计加热时间"
       },
       "last_session_energy": {
         "name": "上次会话能耗"
@@ -196,22 +199,22 @@
     },
     "binary_sensor": {
       "door": {
-        "name": "é¨"
+        "name": "门"
       },
       "heat_on": {
-        "name": "å ç­ä¸­"
+        "name": "加热中"
       },
       "steam_on": {
-        "name": "è¸æ±½è¿è¡ä¸­"
+        "name": "蒸汽运行中"
       },
       "safety_relay": {
-        "name": "å®å¨ç»§çµå¨"
+        "name": "安全继电器"
       },
       "screen_lock": {
-        "name": "å±å¹é"
+        "name": "屏幕锁"
       },
       "remote_allowed": {
-        "name": "åè®¸è¿ç¨æ§å¶"
+        "name": "允许远程控制"
       },
       "ready": {
         "name": "就绪"
@@ -222,13 +225,13 @@
     },
     "number": {
       "target_humidity": {
-        "name": "ç®æ æ¹¿åº¦"
+        "name": "目标湿度"
       },
       "aroma_level_set": {
-        "name": "é¦æ°ç­çº§"
+        "name": "香氛等级"
       },
       "on_time": {
-        "name": "ä½¿ç¨æ¶é´"
+        "name": "使用时间"
       }
     },
     "datetime": {

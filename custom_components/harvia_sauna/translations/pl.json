@@ -181,6 +181,9 @@
       "planned_start": {
         "name": "Planowany start"
       },
+      "estimated_heat_up_time": {
+        "name": "Szacowany czas nagrzewania"
+      },
       "last_session_energy": {
         "name": "Energia ostatniej sesji"
       },

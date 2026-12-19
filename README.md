@@ -72,6 +72,7 @@ Power, Light, Fan, Steamer, Aroma, Auto Light, Auto Fan, Dehumidifier, Device sc
 | Humidity | Current humidity level |
 | Target temperature | Configured target |
 | Remaining time | Session countdown |
+| Estimated heat-up time | Minutes from the current temperature to the target, from the learned heating model (since 2.11.0) — see [below](#estimated-heat-up-time-since-2110) |
 | Power (estimated) | Current power draw estimate (W) — see Energy Dashboard note |
 | Energy (estimated) | Cumulative kWh estimate (persisted, Energy Dashboard compatible) |
 | Last session duration | Duration of most recent session |
@@ -156,6 +157,17 @@ temperature-based Ready flag/event and Xenio scheduling are unchanged.
 the clamp also checks the active profile's temperature and humidity, because
 the session values are empty or stale while the heater is off (measured,
 issue #9).
+
+### Estimated heat-up time (since 2.11.0)
+
+The sensor **Estimated heat-up time** shows how many minutes the sauna is expected to need from its current temperature to the target. It is the estimate Smart Preheat plans with, without the preheat buffer, and uses the external reference sensor if one is configured. While the heater is off it tells how long a start now would take; while it heats, the value counts down with the temperature. At or above the target it is 0.
+
+The integration learns the heating rate in steps of 5 °C from your own heat-ups. Attributes:
+
+- `learned_percent`: how much of the way from the current temperature to the target is covered by learned steps. The rest uses defaults for the heater type or is extrapolated. The last degrees before the target are not learned, because the thermostat already regulates there, so the value often stays below 100 and drops towards the end of a heat-up. It is empty at or above the target.
+- `model_samples`: how many steps have been learned in total.
+
+Until a few heat-ups have been learned the estimate rests on defaults for the heater type and can be well off. In a replay of five recorded heat-ups on one Xenio (issue #24), the estimate before the start was 10 to 12 minutes off for the first three and 3 to 4 minutes for the last two. *Heat-up time* is a different sensor: it shows the fixed value set in the Harvia app (Xenio; Fenix reports 0).
 
 ## Cooldown End Mode (v2.8.1+)
 
