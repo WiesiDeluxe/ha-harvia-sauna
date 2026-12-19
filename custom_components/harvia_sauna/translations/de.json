@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Alltagslicht: Farbtemperatur",
           "ambi_standard_brightness": "Alltagslicht: Helligkeit",
           "preheat_buffer_min": "Vorheiz-Sicherheitspuffer",
+          "start_guard": "Nur starten, wenn die Tür geschlossen und die Fernsteuerung erlaubt ist",
           "preset1_name": "Preset 1 Name",
           "preset1_temp": "Preset 1 Temperatur",
           "preset1_duration": "Preset 1 Dauer",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Abkühl-Ende-Temperatur"
         },
         "data_description": {
+          "start_guard": "Ein Start aus Home Assistant wird abgelehnt, solange die Steuerung eine offene Tür oder einen nicht erlaubten Fernstart meldet. Ausschalten geht immer. Geräte, die beides nicht melden, sind nicht betroffen.",
           "linked_lights": "HA-Licht-Entitäten (z.B. Hue-Stripes) wählen, die der Licht-Taste am Harvia-Panel folgen sollen — auch wenn kein Licht physisch am Steuergerät angeschlossen ist.",
           "session_end_mode": "'Abkühlphase' lässt die Sitzung nach Ofen-Aus weiterlaufen, bis die Temperatur unter den Sollwert fällt — sinnvoll bei Öfen mit großer Steinmasse, die lange nachheizen."
         }

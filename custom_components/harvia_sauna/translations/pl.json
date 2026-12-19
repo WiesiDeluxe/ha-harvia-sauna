@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Światło codzienne: temperatura barwowa",
           "ambi_standard_brightness": "Światło codzienne: jasność",
           "preheat_buffer_min": "Margines bezpieczeństwa nagrzewania",
+          "start_guard": "Uruchamiaj tylko przy zamkniętych drzwiach i dozwolonym zdalnym sterowaniu",
           "preset1_name": "Nazwa ustawienia 1",
           "preset1_temp": "Temperatura ustawienia 1",
           "preset1_duration": "Czas ustawienia 1",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Temperatura zakończenia stygnięcia"
         },
         "data_description": {
+          "start_guard": "Uruchomienie z Home Assistant jest odrzucane, dopóki sterownik zgłasza otwarte drzwi lub niedozwolony zdalny start. Wyłączanie działa zawsze. Nie dotyczy to urządzeń, które nie zgłaszają żadnej z tych informacji.",
           "linked_lights": "Wybierz encje świateł HA (np. taśmy Hue), które będą podążać za przyciskiem światła na panelu Harvia — nawet jeśli do sterownika nie podłączono fizycznie żadnego światła.",
           "session_end_mode": "Tryb „stygnięcie” utrzymuje sesję po wyłączeniu pieca, dopóki temperatura nie spadnie poniżej celu — przydatne przy piecach z dużą masą kamieni."
         }

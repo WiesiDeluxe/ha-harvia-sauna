@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Everyday light: color temperature",
           "ambi_standard_brightness": "Everyday light: brightness",
           "preheat_buffer_min": "Preheat safety buffer",
+          "start_guard": "Only start when the door is closed and remote control is allowed",
           "preset1_name": "Preset 1 name",
           "preset1_temp": "Preset 1 temperature",
           "preset1_duration": "Preset 1 duration",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Cooldown end temperature"
         },
         "data_description": {
+          "start_guard": "A start from Home Assistant is refused while the controller reports the door open or remote start not allowed. Switching off always works. Units that report neither are not affected.",
           "linked_lights": "Choose HA light entities (e.g. Hue strips) that should follow the light button on the Harvia panel even if no light is physically wired to the power unit.",
           "session_end_mode": "'Cooldown' keeps the session running after heater-off until the temperature drops below the target — useful for stone-heavy heaters that stay sauna-hot long after power-off."
         }

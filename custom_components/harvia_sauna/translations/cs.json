@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Běžné světlo: teplota barvy",
           "ambi_standard_brightness": "Běžné světlo: jas",
           "preheat_buffer_min": "Bezpečnostní rezerva předehřevu",
+          "start_guard": "Spustit pouze při zavřených dveřích a povoleném dálkovém ovládání",
           "preset1_name": "Název předvolby 1",
           "preset1_temp": "Teplota předvolby 1",
           "preset1_duration": "Doba předvolby 1",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Teplota ukončení chladnutí"
         },
         "data_description": {
+          "start_guard": "Spuštění z Home Assistant je odmítnuto, dokud řídicí jednotka hlásí otevřené dveře nebo nepovolené dálkové spuštění. Vypnutí funguje vždy. Jednotek, které nehlásí ani jedno, se to netýká.",
           "linked_lights": "Vyberte HA světla (např. Hue pásky), která mají následovat tlačítko světla na panelu Harvia — i když ke řídicí jednotce není fyzicky připojeno žádné světlo.",
           "session_end_mode": "„Chladnutí“ nechá relaci běžet i po vypnutí kamen, dokud teplota neklesne pod cílovou hodnotu — užitečné u kamen s velkou masou kamenů."
         }

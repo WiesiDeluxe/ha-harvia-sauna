@@ -60,7 +60,7 @@ To change model/power later: **⋮** → **Reconfigure**
 ### Climate
 | Entity | Description |
 |--------|-------------|
-| Thermostat | Set target temperature, operating mode |
+| Thermostat | Set target temperature, operating mode. The heater takes whole °C. With Home Assistant set to °F a request is rounded to the nearest °C, and a step that would round back to the current target moves it by 1 °C in the direction asked for (since 2.11.0; before, raising by 1 °F had no effect) |
 
 ### Switches
 Power, Light, Fan, Steamer, Aroma, Auto Light, Auto Fan, Dehumidifier, Device schedule armed *(Xenio, v2.9.0+)*
@@ -105,6 +105,23 @@ configurable hysteresis — designed for stone-heavy heaters (e.g. Legend with
 optional external HA temperature sensor can be used as the reference (and
 for the session max temperature) instead of the slower internal Harvia
 sensor. A maximum cooldown duration acts as a safety net.
+
+## Start guard (since 2.11.0)
+
+A start from Home Assistant is refused while the controller reports the door open or remote start not allowed. The action fails with an error that names the reason, and nothing is sent. This applies to every command that switches the heater on at once: the power switch, the thermostat, the smart preheat and the `set_session` service. The Xenio device schedule is not checked; there the panel starts by itself and applies its own rule. Before a start is refused the state is read once more, so a door closed a moment ago does not block it. Switching off always works, and a heater that already runs is left alone.
+
+**Why:** the Harvia cloud does not check this. On a Fenix with the door open and remote use not activated on the panel, turning on the power switch in Home Assistant started the heater at about 10.4 kW (measured by a user, issue #22). A Xenio panel was seen to refuse such a start itself; there the guard tells you so instead of showing the switch *on* while nothing heats.
+
+What counts:
+
+| | Refused when |
+|---|---|
+| Fenix | `remoteAllowed` was reported as 0, or the door sensor shows *open* |
+| Xenio | the door sensor shows *open* (status bit 1), or *Remote control allowed* is *off* (status bit 3) |
+
+A controller that reports neither a door nor a remote setting is not blocked. The guard can be switched off under **Configure** → *Only start when the door is closed and remote control is allowed*; do that only if your unit reports one of these values wrongly, and please open an issue with a diagnostics download.
+
+After every start command the state is read again a minute later, so a heater that did not come on is shown *off* then instead of at the next poll.
 
 ## Ambilight & Ready Detection (v2.7.0+)
 

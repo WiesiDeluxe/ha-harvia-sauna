@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Hétköznapi fény: színhőmérséklet",
           "ambi_standard_brightness": "Hétköznapi fény: fényerő",
           "preheat_buffer_min": "Előfűtés biztonsági ráhagyás",
+          "start_guard": "Indítás csak zárt ajtóval és engedélyezett távvezérléssel",
           "preset1_name": "1. előbeállítás neve",
           "preset1_temp": "1. előbeállítás hőmérséklet",
           "preset1_duration": "1. előbeállítás időtartam",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Hűlés befejezési hőmérséklet"
         },
         "data_description": {
+          "start_guard": "A Home Assistantból indítás elutasításra kerül, amíg a vezérlő nyitott ajtót vagy nem engedélyezett távindítást jelez. A kikapcsolás mindig működik. Azokat a készülékeket, amelyek egyiket sem jelzik, ez nem érinti.",
           "linked_lights": "Válasszon HA lámpákat (pl. Hue szalagok), amelyek a Harvia panel fénygombját követik — akkor is, ha fizikailag nincs lámpa a vezérlőhöz kötve.",
           "session_end_mode": "A „lehűlés” mód a kályha kikapcsolása után is futni hagyja a szakaszt, amíg a hőmérséklet a cél alá nem esik — nagy kőtömegű kályháknál hasznos."
         }

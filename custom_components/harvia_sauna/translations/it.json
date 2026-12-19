@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Luce quotidiana: temperatura colore",
           "ambi_standard_brightness": "Luce quotidiana: luminosità",
           "preheat_buffer_min": "Margine di sicurezza preriscaldamento",
+          "start_guard": "Avvia solo con la porta chiusa e il controllo remoto consentito",
           "preset1_name": "Nome preset 1",
           "preset1_temp": "Temperatura preset 1",
           "preset1_duration": "Durata preset 1",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Temperatura fine raffreddamento"
         },
         "data_description": {
+          "start_guard": "Un avvio da Home Assistant viene rifiutato finché il controller segnala la porta aperta o l'avvio remoto non consentito. Lo spegnimento funziona sempre. Le unità che non segnalano nessuna delle due cose non sono interessate.",
           "linked_lights": "Scegli entità luce HA (es. strisce Hue) che seguiranno il pulsante luce del pannello Harvia — anche se nessuna luce è collegata fisicamente alla centralina.",
           "session_end_mode": "La modalità «raffreddamento» mantiene attiva la sessione dopo lo spegnimento della stufa finché la temperatura non scende sotto il target — utile per stufe con grande massa di pietre."
         }

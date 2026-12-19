@@ -19,12 +19,21 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+)
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api_base import HarviaApiClientBase
 from .const import (
+    API_PROVIDER_HARVIAIO,
+    API_PROVIDER_MYHARVIA,
     COMBI_TEMP_RH_LIMIT,
+    CONF_API_PROVIDER,
+    CONF_START_GUARD,
+    DEFAULT_START_GUARD,
+    START_VERIFY_DELAY_SEC,
     COOLDOWN_END_CONFIRM_COUNT,
     COOLDOWN_END_FIXED_TEMP,
     CONF_COOLDOWN_END_MODE,
@@ -75,6 +84,14 @@ DEVICE_STALE_TIMEOUT = 600  # 10 minutes
 
 # Temperature trend: keep last N readings for rate calculation
 TEMP_HISTORY_MAX = 10
+
+
+def _is_start(payload: dict[str, Any]) -> bool:
+    """Whether a command switches the heater on."""
+    try:
+        return int(payload.get("active", 0)) == 1
+    except (TypeError, ValueError):
+        return False
 
 
 def decode_status_bits(value: str | int | None) -> dict[str, Any]:
@@ -362,6 +379,9 @@ class HarviaDeviceData:
     _state_recheck_ts: float | None = None
     _state_seq: int = 0  # counts state pushes; a poll must not undo a newer one
     remote_allowed: bool = False  # From state["remoteAllowed"]
+    # Whether the controller ever reported remoteAllowed. The start guard
+    # must not treat the default above as "not allowed".
+    _remote_allowed_seen: bool = False
     demo_mode: bool = False  # From state["demoMode"]
     screen_lock: bool = False  # From state["screenLock"]["on"]
 
@@ -472,6 +492,7 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         }
         self.session_options = parse_session_options(dict(config_entry.options))
         self._ext_sensor_unsub = None
+        self._start_verify_unsub = None  # see _schedule_start_verify
 
     async def async_setup(self) -> None:
         """Set up real-time push updates if supported by the provider."""
@@ -618,6 +639,9 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         if self._ext_sensor_unsub is not None:
             self._ext_sensor_unsub()
             self._ext_sensor_unsub = None
+        if self._start_verify_unsub is not None:
+            self._start_verify_unsub()
+            self._start_verify_unsub = None
         # Bounded: an unload that waits on a dead socket never finishes, and
         # Home Assistant has no timeout of its own for it.
         try:
@@ -972,6 +996,7 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                 "it is part of the heating profile (set it on the panel or in "
                 "the app). Nothing was changed."
             )
+        await self._async_check_start_allowed(device_id, payload)
         payload = self._apply_combi_limit(device_id, payload)
         try:
             result = await self.api.async_request_state_change(device_id, payload)
@@ -990,6 +1015,94 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                 f"{', '.join(sorted(payload))}. Nothing was changed."
             )
         self._apply_target_write_locally(device_id, payload)
+        if _is_start(payload):
+            self._schedule_start_verify()
+
+    def start_blocked_reason(self, device_id: str) -> str | None:
+        """Say why a start would be unsafe, or None if nothing speaks against it.
+
+        Only what the controller reports counts. A unit that reports neither
+        a door nor a remote setting is not blocked: it would never start from
+        Home Assistant again.
+        """
+        device = self.data.devices.get(device_id) if self.data else None
+        if device is None:
+            return None
+        provider = self.config_entry.data.get(
+            CONF_API_PROVIDER, API_PROVIDER_MYHARVIA
+        )
+        if provider == API_PROVIDER_HARVIAIO:
+            # Checked first: on Fenix units without a door field the door
+            # sensor is derived from remoteAllowed, so "door open" alone
+            # would name the wrong cause there.
+            if device._remote_allowed_seen and not device.remote_allowed:
+                return (
+                    "the panel does not allow a remote start (door open, or "
+                    "remote use not activated on the panel)"
+                )
+            if device.door_open is True:
+                return "the sauna door is open"
+            return None
+        if device.door_open is True:
+            return "the sauna door is open"
+        if status_remote_allowed(device.status_codes) is False:
+            return "remote control is not enabled on the panel"
+        return None
+
+    async def _async_check_start_allowed(
+        self, device_id: str, payload: dict[str, Any]
+    ) -> None:
+        """Refuse to switch the heater on in a state the panel would refuse.
+
+        The Harvia cloud starts a Fenix with the door open and remote use not
+        activated (measured, issue #22), so the check has to happen here. It
+        covers every command that switches the heater on at once: switch,
+        thermostat, preheat, set_session. The Xenio device schedule is not a
+        command to start; the panel starts by itself there and applies its
+        own rule. Switching off, and commands to a heater that already runs,
+        pass.
+
+        Before a start is refused the state is read once more. A push can
+        get lost, and the poll runs only every few minutes: a door closed a
+        moment ago must not block the start.
+        """
+        if not _is_start(payload):
+            return
+        if not self.config_entry.options.get(CONF_START_GUARD, DEFAULT_START_GUARD):
+            return
+        device = self.data.devices.get(device_id) if self.data else None
+        if device is None or device.active:
+            return
+        if self.start_blocked_reason(device_id) is None:
+            return
+        await self.async_refresh()
+        device = self.data.devices.get(device_id) if self.data else None
+        if device is None or device.active:
+            return
+        reason = self.start_blocked_reason(device_id)
+        if reason is None:
+            return
+        raise HomeAssistantError(
+            f"The sauna was not started: {reason}. Nothing was changed. "
+            "This check can be switched off in the integration's options."
+        )
+
+    def _schedule_start_verify(self) -> None:
+        """Read the state again a while after a start command.
+
+        The entities show "on" at once. If the heater did not come on, this
+        corrects them after a minute instead of at the next poll.
+        """
+        if self._start_verify_unsub is not None:
+            self._start_verify_unsub()
+
+        async def _verify(_now: Any) -> None:
+            self._start_verify_unsub = None
+            await self.async_request_refresh()
+
+        self._start_verify_unsub = async_call_later(
+            self.hass, START_VERIFY_DELAY_SEC, _verify
+        )
 
     def _apply_target_write_locally(
         self, device_id: str, payload: dict[str, Any]
@@ -1354,6 +1467,7 @@ def _apply_state_data(device: HarviaDeviceData, data: dict[str, Any]) -> None:
         device.sauna_status = data["saunaStatus"]
     if "remoteAllowed" in data:
         device.remote_allowed = bool(data["remoteAllowed"])
+        device._remote_allowed_seen = True
     if "demoMode" in data:
         device.demo_mode = bool(data["demoMode"])
     if "screenLock" in data:

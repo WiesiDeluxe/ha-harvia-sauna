@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Dagelijks licht: kleurtemperatuur",
           "ambi_standard_brightness": "Dagelijks licht: helderheid",
           "preheat_buffer_min": "Voorverwarmings-veiligheidsmarge",
+          "start_guard": "Alleen starten als de deur dicht is en afstandsbediening is toegestaan",
           "preset1_name": "Preset 1 naam",
           "preset1_temp": "Preset 1 temperatuur",
           "preset1_duration": "Preset 1 duur",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Afkoel-eindtemperatuur"
         },
         "data_description": {
+          "start_guard": "Een start vanuit Home Assistant wordt geweigerd zolang de besturing een open deur meldt of dat starten op afstand niet is toegestaan. Uitschakelen werkt altijd. Apparaten die geen van beide melden, worden niet beïnvloed.",
           "linked_lights": "Kies HA-lichtentiteiten (bijv. Hue-strips) die de lichtknop op het Harvia-paneel volgen — ook als er fysiek geen lamp op de regelunit is aangesloten.",
           "session_end_mode": "'Afkoeling' laat de sessie doorlopen na het uitschakelen van de kachel totdat de temperatuur onder het doel zakt — handig bij kachels met veel steenmassa."
         }

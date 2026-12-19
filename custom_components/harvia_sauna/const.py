@@ -247,6 +247,15 @@ DEFAULT_HEATER_CLASS = HEATER_CLASS_MEDIUM_MASS
 # Preheat scheduling
 CONF_PREHEAT_BUFFER_MIN = "preheat_buffer_min"
 DEFAULT_PREHEAT_BUFFER_MIN = 5
+# Refuse a start while the controller reports the door open or remote start
+# not allowed (issue #22). A Fenix was measured heating at 10.4 kW after a
+# start from Home Assistant in exactly that state: the cloud does not check.
+CONF_START_GUARD = "start_guard"
+DEFAULT_START_GUARD = True
+# After a start command the state is read again, so a heater that did not
+# come on is not shown as on until the next poll. Same delay as the preheat
+# verification.
+START_VERIFY_DELAY_SEC = 60
 PREHEAT_RECOMPUTE_INTERVAL_MIN = 15
 PREHEAT_START_VERIFY_DELAY_SEC = 60
 PREHEAT_START_MAX_RETRIES = 3

@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Hverdagslys: farvetemperatur",
           "ambi_standard_brightness": "Hverdagslys: lysstyrke",
           "preheat_buffer_min": "Forvarmnings-sikkerhedsbuffer",
+          "start_guard": "Start kun, når døren er lukket og fjernbetjening er tilladt",
           "preset1_name": "Forudindstilling 1 navn",
           "preset1_temp": "Forudindstilling 1 temperatur",
           "preset1_duration": "Forudindstilling 1 varighed",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Afkølings-sluttemperatur"
         },
         "data_description": {
+          "start_guard": "En start fra Home Assistant afvises, så længe styringen melder åben dør eller at fjernstart ikke er tilladt. Slukning virker altid. Enheder, der ikke melder nogen af delene, påvirkes ikke.",
           "linked_lights": "Vælg HA-lysenheder (f.eks. Hue-strips), der skal følge lysknappen på Harvia-panelet — selv hvis intet lys er fysisk tilsluttet styreenheden.",
           "session_end_mode": "”Nedkøling” lader sessionen fortsætte efter ovnen slukkes, indtil temperaturen falder under målet — nyttigt ved ovne med stor stenmasse."
         }

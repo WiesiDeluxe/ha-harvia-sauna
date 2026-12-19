@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Vardagsljus: färgtemperatur",
           "ambi_standard_brightness": "Vardagsljus: ljusstyrka",
           "preheat_buffer_min": "Förvärmnings-säkerhetsmarginal",
+          "start_guard": "Starta bara när dörren är stängd och fjärrstyrning är tillåten",
           "preset1_name": "Förinställning 1 namn",
           "preset1_temp": "Förinställning 1 temperatur",
           "preset1_duration": "Förinställning 1 varaktighet",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Nedkylnings-sluttemperatur"
         },
         "data_description": {
+          "start_guard": "En start från Home Assistant nekas så länge styrningen rapporterar öppen dörr eller att fjärrstart inte är tillåten. Avstängning fungerar alltid. Enheter som inte rapporterar någotdera påverkas inte.",
           "linked_lights": "Välj HA-ljusentiteter (t.ex. Hue-strips) som ska följa ljusknappen på Harvia-panelen — även om ingen lampa är fysiskt ansluten till styrenheten.",
           "session_end_mode": "”Avsvalning” låter sessionen fortsätta efter att aggregatet stängts av tills temperaturen sjunker under målet — användbart för aggregat med stor stenmassa."
         }

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import math
+from typing import Any
 
 from homeassistant.components.climate import (
     PRESET_NONE,
@@ -49,6 +51,27 @@ async def async_setup_entry(
         entities.append(HarviaThermostat(coordinator, device_id))
 
     async_add_entities(entities)
+
+
+def whole_degrees(requested: float, current: Any) -> int:
+    """Turn a requested target into the whole degrees Celsius the heater takes.
+
+    With Home Assistant set to Fahrenheit a request arrives as a fraction:
+    109 °F is 42.78 °C. Cutting the fraction off made "+1 °F" land on the old
+    target every time (issue #23). The request is rounded instead. One degree
+    Fahrenheit is less than one degree Celsius, so rounding alone still
+    lands on the current target in some cases; then the target moves by one
+    degree Celsius in the direction that was asked for. Whole-degree requests,
+    which is all a Celsius system sends, are passed on unchanged.
+    """
+    value = math.floor(requested + 0.5)
+    try:
+        current = float(current)
+    except (TypeError, ValueError):
+        return value
+    if value == math.floor(current + 0.5) and abs(requested - current) >= 0.25:
+        value += 1 if requested > current else -1
+    return value
 
 
 def _load_presets(entry: ConfigEntry) -> dict[str, dict]:
@@ -157,13 +180,17 @@ class HarviaThermostat(HarviaBaseEntity, ClimateEntity):
     async def async_set_temperature(self, **kwargs) -> None:
         """Set new target temperature."""
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is not None:
+            device = self._get_device_data()
+            target = whole_degrees(
+                temperature, device.target_temp if device else None
+            )
             await self.coordinator.async_request_state_change(
-                self._device_id, {"targetTemp": int(temperature)}
+                self._device_id, {"targetTemp": target}
             )
             # Optimistic update
             device = self._get_device_data()
             if device:
-                device.target_temp = int(temperature)
+                device.target_temp = target
                 self.async_write_ha_state()
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:

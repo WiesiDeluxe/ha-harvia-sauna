@@ -37,6 +37,7 @@ from .const import (
     API_PROVIDER_MYHARVIA,
     API_PROVIDERS,
     CONF_PREHEAT_BUFFER_MIN,
+    CONF_START_GUARD,
     CONF_PRESET1_DURATION,
     CONF_PRESET1_NAME,
     CONF_PRESET1_TEMP,
@@ -47,6 +48,7 @@ from .const import (
     CONF_PRESET3_NAME,
     CONF_PRESET3_TEMP,
     DEFAULT_PREHEAT_BUFFER_MIN,
+    DEFAULT_START_GUARD,
     CONF_AMBI_STANDARD_BRIGHTNESS,
     CONF_AMBI_STANDARD_KELVIN,
     CONF_AMBI_ZONE1_CURVE,
@@ -681,6 +683,11 @@ class HarviaOptionsFlow(OptionsFlow):
                         mode=NumberSelectorMode.BOX,
                     )
                 ),
+                # ── Start guard (issue #22) ───────────────────────────
+                vol.Optional(
+                    CONF_START_GUARD,
+                    default=options.get(CONF_START_GUARD, DEFAULT_START_GUARD),
+                ): BooleanSelector(),
                 # ── Climate presets (3 slots) ─────────────────────────
                 vol.Optional(
                     CONF_PRESET1_NAME,

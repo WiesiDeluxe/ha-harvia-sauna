@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "日常灯光：色温",
           "ambi_standard_brightness": "日常灯光：亮度",
           "preheat_buffer_min": "预热安全余量",
+          "start_guard": "仅在门已关闭且允许远程控制时启动",
           "preset1_name": "预设1 名称",
           "preset1_temp": "预设1 温度",
           "preset1_duration": "预设1 时长",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "冷却结束温度"
         },
         "data_description": {
+          "start_guard": "当控制器报告门已打开或不允许远程启动时，将拒绝从 Home Assistant 启动。关闭操作始终可用。两者都不报告的设备不受影响。",
           "linked_lights": "选择跟随 Harvia 面板灯光按钮的 HA 灯实体（如 Hue 灯带）——即使控制单元未实际连接任何灯也可使用。",
           "session_end_mode": "“冷却”模式在加热器关闭后继续会话，直到温度降至目标以下——适用于石量大的加热器。"
         }

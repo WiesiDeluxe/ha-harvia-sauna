@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "일상 조명: 색온도",
           "ambi_standard_brightness": "일상 조명: 밝기",
           "preheat_buffer_min": "예열 안전 여유",
+          "start_guard": "문이 닫혀 있고 원격 제어가 허용된 경우에만 시작",
           "preset1_name": "프리셋 1 이름",
           "preset1_temp": "프리셋 1 온도",
           "preset1_duration": "프리셋 1 시간",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "쿨다운 종료 온도"
         },
         "data_description": {
+          "start_guard": "컨트롤러가 문이 열려 있거나 원격 시작이 허용되지 않는다고 보고하는 동안에는 Home Assistant에서의 시작이 거부됩니다. 끄기는 항상 가능합니다. 둘 다 보고하지 않는 기기에는 영향이 없습니다.",
           "linked_lights": "Harvia 패널의 조명 버튼을 따라갈 HA 조명(예: Hue 스트립)을 선택하세요. 제어 장치에 조명이 물리적으로 연결되어 있지 않아도 작동합니다.",
           "session_end_mode": "'쿨다운' 모드는 히터가 꺼진 후에도 온도가 목표 아래로 떨어질 때까지 세션을 유지합니다. 돌이 많은 히터에 유용합니다."
         }

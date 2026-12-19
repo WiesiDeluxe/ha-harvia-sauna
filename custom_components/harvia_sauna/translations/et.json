@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Igapäevavalgus: värvitemperatuur",
           "ambi_standard_brightness": "Igapäevavalgus: heledus",
           "preheat_buffer_min": "Eelsoojenduse ohutusvaru",
+          "start_guard": "Käivita ainult siis, kui uks on suletud ja kaugjuhtimine on lubatud",
           "preset1_name": "Eelseade 1 nimi",
           "preset1_temp": "Eelseade 1 temperatuur",
           "preset1_duration": "Eelseade 1 kestus",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Jahtumise lõputemperatuur"
         },
         "data_description": {
+          "start_guard": "Home Assistantist käivitamine lükatakse tagasi, kuni juhtseade teatab avatud uksest või sellest, et kaugkäivitus pole lubatud. Väljalülitamine toimib alati. Seadmeid, mis kumbagi ei teata, see ei mõjuta.",
           "linked_lights": "Vali HA valgustid (nt Hue ribad), mis järgivad Harvia paneeli valgusnuppu — isegi kui juhtplokiga pole füüsiliselt ühtegi valgustit ühendatud.",
           "session_end_mode": "„Jahtumine” laseb seansil pärast kerise väljalülitamist jätkuda, kuni temperatuur langeb alla sihtväärtuse — kasulik suure kivimassiga keriste puhul."
         }

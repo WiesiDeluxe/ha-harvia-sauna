@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "Lumière quotidienne : température de couleur",
           "ambi_standard_brightness": "Lumière quotidienne : luminosité",
           "preheat_buffer_min": "Marge de sécurité de préchauffage",
+          "start_guard": "Démarrer uniquement si la porte est fermée et la commande à distance autorisée",
           "preset1_name": "Nom du préréglage 1",
           "preset1_temp": "Température du préréglage 1",
           "preset1_duration": "Durée du préréglage 1",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "Température de fin de refroidissement"
         },
         "data_description": {
+          "start_guard": "Un démarrage depuis Home Assistant est refusé tant que le contrôleur signale la porte ouverte ou un démarrage à distance non autorisé. L'arrêt fonctionne toujours. Les appareils qui ne signalent ni l'un ni l'autre ne sont pas concernés.",
           "linked_lights": "Choisissez des entités lumière HA (p. ex. rubans Hue) qui suivront le bouton lumière du panneau Harvia — même si aucune lumière n'est physiquement raccordée au boîtier.",
           "session_end_mode": "Le mode « refroidissement » prolonge la séance après l'arrêt du poêle jusqu'à ce que la température passe sous la cible — utile pour les poêles à forte masse de pierres."
         }

@@ -265,6 +265,7 @@
           "ambi_standard_kelvin": "通常時の照明: 色温度",
           "ambi_standard_brightness": "通常時の照明: 明るさ",
           "preheat_buffer_min": "予熱の安全マージン",
+          "start_guard": "ドアが閉まっていて遠隔操作が許可されている場合のみ開始する",
           "preset1_name": "プリセット1 名前",
           "preset1_temp": "プリセット1 温度",
           "preset1_duration": "プリセット1 時間",
@@ -278,6 +279,7 @@
           "cooldown_end_temp": "クールダウン終了温度"
         },
         "data_description": {
+          "start_guard": "コントローラーがドアが開いている、または遠隔開始が許可されていないと報告している間は、Home Assistant からの開始を拒否します。オフにする操作は常に可能です。どちらも報告しない機器には影響しません。",
           "linked_lights": "Harviaパネルのライトボタンに連動させるHAライト（例：Hueストリップ）を選択します。制御ユニットに照明が物理的に接続されていなくても機能します。",
           "session_end_mode": "「クールダウン」では、ヒーター停止後も温度が目標を下回るまでセッションを継続します。石の量が多いヒーターに有効です。"
         }
