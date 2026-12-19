@@ -170,6 +170,14 @@ AMBI_MIN_TEMP_DELTA_C = 1.0      # recompute only on >= 1 °C change
 
 # Xenio statusCodes bit field (issue #6, verified across three devices)
 STATUS_BIT_DOOR = 1 << 1          # safety circuit / door contact open
+# Remote start allowed (discussion #21). On a panel where remote control has
+# to be switched on for every session, bit 3 followed that setting through
+# every test: on/off at the panel, door opened, heater started and stopped
+# at the panel. Two units that are started remotely, one of them without
+# enabling anything, have it set in every reading (issue #6). Bit 19 was set on that panel while remote was
+# off with the door closed, but the door-open reading was not posted in
+# full, so bit 19 is not decoded.
+STATUS_BIT_REMOTE_ALLOWED = 1 << 3
 STATUS_BIT_TARGET_REACHED = 1 << 5  # target temperature reached (maintaining)
 STATUS_BIT_HEAT_DEMAND = 1 << 8   # heating demand (NOT element duty-cycle)
 STATUS_BIT_LIGHT = 1 << 11        # cabin light on
@@ -184,9 +192,9 @@ FENIX_SAUNA_STATUS_IDLE = 0
 FENIX_SAUNA_STATUS_HEATING = 1
 FENIX_SAUNA_STATUS_SCHEDULED = 5
 
-STATUS_BITS_KNOWN = {1: "door_open", 5: "target_reached", 8: "heat_demand",
-                     11: "light", 16: "ready_aux", 17: "session_active",
-                     18: "stopped"}
+STATUS_BITS_KNOWN = {1: "door_open", 3: "remote_allowed", 5: "target_reached",
+                     8: "heat_demand", 11: "light", 16: "ready_aux",
+                     17: "session_active", 18: "stopped"}
 AMBI_MIN_INTERVAL_SEC = 30.0     # ... or at most every 30 s
 AMBI_TRANSITION_SEC = 2          # smooth fade
 AMBI_CCT_SAT_THRESHOLD = 35.0    # below this saturation prefer CCT mode

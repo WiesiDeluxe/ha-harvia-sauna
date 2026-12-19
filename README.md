@@ -83,7 +83,7 @@ Power, Light, Fan, Steamer, Aroma, Auto Light, Auto Fan, Dehumidifier, Device sc
 | Relay counters | Phase 1/2/3, heater, steam cycle counters (diagnostic) |
 
 ### Binary Sensors
-Door, Heating active, Steam active
+Door, Heating active, Steam active, Remote control allowed *(diagnostic; on Xenio since 2.11.0, see [status codes](#xenio-status-codes-bit-map))*
 
 ### Number Controls
 Target humidity, Aroma level, Session time *(Xenio; on Fenix a read-only sensor — see [Session time](#session-time))*
@@ -243,12 +243,15 @@ The `Status codes` sensor value is a bit field. Since v2.8.7 it is decoded into 
 | Bit | Meaning | Verified on |
 |---|---|---|
 | 1 | safety circuit / door contact open | 2 devices |
+| 3 | remote start allowed | 1 device switched at the panel; idle values of 2 more fit |
 | 5 | target temperature reached (maintaining) | 2 devices |
 | 8 | heating **demand** — stays set through thermostat pauses, *not* the element duty cycle | 3 devices |
 | 11 | cabin light | 3 devices |
 | 17 | session active (not present on every unit) | 2 devices |
 | 18 | heating stopped / interrupted (also on a normal stop) | 2 devices |
-| 2, 3, 12, 16, 19 | baseline / device-specific, meaning unknown | — |
+| 2, 12, 16, 19 | baseline / device-specific, meaning unknown | — |
+
+**Remote control allowed** (since 2.11.0, discussion #21): some panels only accept a remote start after remote control was switched on at the panel, and drop it again when the door is opened or the heater is switched off at the panel. On such a panel bit 3 followed that setting in every test, and the *Remote control allowed* binary sensor shows it. On a CX110 that accepts a remote start without enabling anything, and on a second unit that is started remotely, bit 3 is set in every reading, also with the door open, so the sensor stays *on*. Not settled: bit 19 was set on the first kind of panel while remote control was off and the door closed, and one more unit reports it all the time, but its owner has not said how that unit is started. If your sensor is *off* although remote starts work, please report it. What the cloud answers to a start while remote control is off has not been measured.
 
 The inherited "2nd decimal digit == 9" door rule was an artefact of bit 1 on some baselines; the integration uses the bit since v2.8.7. Captures of unexplained bits are welcome in issue #6.
 

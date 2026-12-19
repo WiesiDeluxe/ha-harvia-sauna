@@ -17,7 +17,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import API_PROVIDER_HARVIAIO, API_PROVIDER_MYHARVIA, CONF_API_PROVIDER, DOMAIN
-from .coordinator import HarviaDeviceData, HarviaSaunaCoordinator
+from .coordinator import (
+    HarviaDeviceData,
+    HarviaSaunaCoordinator,
+    status_remote_allowed,
+)
 from .entity import HarviaBaseEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,6 +93,17 @@ BINARY_SENSOR_DESCRIPTIONS: list[HarviaBinarySensorDescription] = [
         entity_category=EntityCategory.DIAGNOSTIC,
         providers=(API_PROVIDER_HARVIAIO,),
         value_fn=lambda d: d.remote_allowed,
+    ),
+    # Xenio has no remoteAllowed field; the same information is in bit 3 of
+    # statusCodes (discussion #21). Same key, so both controller families
+    # get the entity under the same name.
+    HarviaBinarySensorDescription(
+        key="remote_allowed",
+        translation_key="remote_allowed",
+        icon="mdi:remote",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        providers=(API_PROVIDER_MYHARVIA,),
+        value_fn=lambda d: status_remote_allowed(d.status_codes),
     ),
 ]
 

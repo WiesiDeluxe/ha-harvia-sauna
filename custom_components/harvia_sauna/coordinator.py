@@ -60,6 +60,7 @@ from .const import (
     WS_STOP_TIMEOUT,
     STATUS_BIT_DOOR,
     STATUS_BIT_HEAT_DEMAND,
+    STATUS_BIT_REMOTE_ALLOWED,
     STATUS_BIT_TARGET_REACHED,
     STATUS_BITS_KNOWN,
     SESSION_END_COOLDOWN,
@@ -86,6 +87,19 @@ def decode_status_bits(value: str | int | None) -> dict[str, Any]:
     out["unknown_bits"] = [b for b in range(32) if v >> b & 1 and b not in STATUS_BITS_KNOWN]
     out["raw_hex"] = hex(v)
     return out
+
+
+def status_remote_allowed(value: str | int | None) -> bool | None:
+    """Tell from Xenio statusCodes whether a remote start is allowed.
+
+    Bit 3 is set while it is (discussion #21). Unknown only while no status
+    has been read.
+    """
+    try:
+        v = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return bool(v & STATUS_BIT_REMOTE_ALLOWED)
 
 
 def decode_timed_start(b64: str | None) -> dict[str, Any] | None:
