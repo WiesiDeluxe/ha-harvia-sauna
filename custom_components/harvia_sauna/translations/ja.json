@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "次回のセッション"
+      },
+      "scheduled_start": {
+        "name": "本体スケジュール"
       }
     },
     "select": {

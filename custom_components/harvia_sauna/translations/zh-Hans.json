@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "下次会话"
+      },
+      "scheduled_start": {
+        "name": "设备计划"
       }
     },
     "select": {

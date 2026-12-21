@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Næste session"
+      },
+      "scheduled_start": {
+        "name": "Enhedsplan"
       }
     },
     "select": {

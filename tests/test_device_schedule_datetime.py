@@ -1,0 +1,73 @@
+"""The ready time of the schedule stored in the heater, set from a field."""
+import datetime as dt
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from custom_components.harvia_sauna.const import (
+    API_PROVIDER_HARVIAIO,
+    API_PROVIDER_MYHARVIA,
+    DOMAIN,
+)
+from custom_components.harvia_sauna.coordinator import (
+    decode_timed_start,
+    encode_timed_start,
+)
+
+from .test_setup import DEVICE_ID, _setup
+
+
+def _entity(hass: HomeAssistant, domain: str) -> str | None:
+    return er.async_get(hass).async_get_entity_id(
+        domain, DOMAIN, f"{DEVICE_ID}_scheduled_start"
+    )
+
+
+async def _set(hass: HomeAssistant, value: dt.datetime) -> None:
+    entity_id = _entity(hass, "datetime")
+    await hass.services.async_call(
+        "datetime",
+        "set_value",
+        {"entity_id": entity_id, "datetime": value.isoformat()},
+        blocking=True,
+    )
+    assert dt_util.parse_datetime(hass.states.get(entity_id).state) == value
+
+
+@pytest.mark.parametrize("stored", ["none", "passed", "armed"])
+async def test_set_the_time_field_by_field_then_arm(
+    hass: HomeAssistant, freezer, stored: str
+) -> None:
+    freezer.move_to("2026-12-20T22:30:00+00:00")
+    _, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    device = next(iter(hass.data[DOMAIN].values())).data.devices[DEVICE_ID]
+    expected = (180, 62)  # the heater's own session time and target
+    if stored != "none":
+        at = dt_util.utcnow() + dt.timedelta(days=1 if stored == "armed" else -5)
+        device.timed_start = encode_timed_start(True, at, 90, 72)
+        expected = (90, 72)  # kept from the stored schedule
+    api.writes.clear()
+
+    midnight = dt.datetime(2026, 12, 21, tzinfo=dt.UTC)
+    ready_at = midnight.replace(hour=18, minute=30)
+    for value in (midnight, midnight.replace(hour=18), ready_at):
+        await _set(hass, value)
+    written = [decode_timed_start(p["timedStart"]) for _, p in api.writes]
+    assert [w["enabled"] for w in written] == [False] * 3, "never armed by the field"
+    assert hass.states.get(_entity(hass, "switch")).state == "off"
+
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": _entity(hass, "switch")}, blocking=True
+    )
+    armed = decode_timed_start(api.writes[-1][1]["timedStart"])
+    assert armed["enabled"] is True
+    assert dt.datetime.fromisoformat(armed["ready_at"]) == ready_at
+    assert (armed["duration_min"], armed["target_temp"]) == expected
+    assert not any("active" in p for _, p in api.writes)
+
+
+async def test_fenix_has_no_such_field(hass: HomeAssistant) -> None:
+    await _setup(hass, API_PROVIDER_HARVIAIO)
+    assert _entity(hass, "datetime") is None

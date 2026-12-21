@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Nästa pass"
+      },
+      "scheduled_start": {
+        "name": "Enhetsschema"
       }
     },
     "select": {

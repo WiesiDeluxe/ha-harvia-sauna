@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Következő szauna"
+      },
+      "scheduled_start": {
+        "name": "Készülék ütemezés"
       }
     },
     "select": {

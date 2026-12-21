@@ -295,16 +295,16 @@ class HarviaScheduleSwitch(HarviaBaseEntity, SwitchEntity):
         device = self._get_device_data()
         if device and not decode_timed_start(device.timed_start):
             raise HomeAssistantError(
-                "No schedule is stored in the heater. Create one with the "
-                "harvia_sauna.set_schedule action first. Nothing was changed. "
+                "No schedule is stored in the heater. Set the time in Device "
+                "schedule first. Nothing was changed. "
                 "A time set in Next session is separate and needs no switch."
             )
         if device and schedule_state(device)[1]["expired"]:
             raise HomeAssistantError(
                 "The ready time of the schedule stored in the heater has "
-                "passed. Set a new one with the harvia_sauna.set_schedule "
-                "action. Nothing was changed. A time set in Next session is "
-                "separate and needs no switch."
+                "passed. Set a new time in Device schedule first. Nothing was "
+                "changed. A time set in Next session is separate and needs no "
+                "switch."
             )
         await self._write_enabled(True)
 

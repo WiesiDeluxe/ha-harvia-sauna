@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Nächster Saunagang"
+      },
+      "scheduled_start": {
+        "name": "Geräte-Zeitplan"
       }
     },
     "select": {

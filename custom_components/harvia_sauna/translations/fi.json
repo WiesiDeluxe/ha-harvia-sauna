@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Seuraava saunomiskerta"
+      },
+      "scheduled_start": {
+        "name": "Laitteen ajastus"
       }
     },
     "select": {

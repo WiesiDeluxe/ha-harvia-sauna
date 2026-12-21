@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Следующий сеанс"
+      },
+      "scheduled_start": {
+        "name": "Расписание устройства"
       }
     },
     "select": {

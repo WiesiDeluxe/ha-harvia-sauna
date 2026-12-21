@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "다음 세션"
+      },
+      "scheduled_start": {
+        "name": "기기 예약"
       }
     },
     "select": {

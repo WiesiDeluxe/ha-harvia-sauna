@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Volgende sessie"
+      },
+      "scheduled_start": {
+        "name": "Apparaatschema"
       }
     },
     "select": {

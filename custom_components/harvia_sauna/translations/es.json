@@ -244,6 +244,9 @@
     "datetime": {
       "next_session": {
         "name": "Próxima sesión"
+      },
+      "scheduled_start": {
+        "name": "Programación del dispositivo"
       }
     },
     "select": {
