@@ -67,6 +67,7 @@ from .const import (
     REF_TREND_HISTORY_MAX,
     AUTH_FAILURES_BEFORE_REAUTH,
     POLL_FAILURES_BEFORE_UNAVAILABLE,
+    SCHEDULE_WRITE_HOLD,
     STATE_RECHECK_DELAY,
     FENIX_SAUNA_STATUS_SCHEDULED,
     SCAN_INTERVAL_FALLBACK,
@@ -268,6 +269,9 @@ class HarviaDeviceData:
     # Status
     status_codes: str | None = None
     timed_start: str | None = None   # raw base64 Xenio schedule (8 bytes)
+    # Schedules replaced by a recent write, ignored until the time below
+    _timed_start_replaced: set[str | None] = field(default_factory=set)
+    _timed_start_hold_until: float = 0.0
     # None = no door data ever received (entity shows "unknown" instead of
     # a misleading "closed" on providers that don't deliver door status yet)
     door_open: bool | None = None
@@ -1019,6 +1023,8 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                 f"{', '.join(sorted(payload))}. Nothing was changed."
             )
         self._apply_target_write_locally(device_id, payload)
+        if "timedStart" in payload:
+            self._apply_schedule_write_locally(device_id, payload["timedStart"])
         if _is_start(payload):
             self._schedule_start_verify()
 
@@ -1144,6 +1150,25 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                 device._telemetry_target_rh = payload["targetRh"]
                 device._telemetry_target_ts = now
         _resolve_fenix_targets(device)
+
+    def _apply_schedule_write_locally(self, device_id: str, b64: str) -> None:
+        """Show an accepted schedule write at once and hold off the old one.
+
+        The cloud sent the replaced schedule once more right after a write
+        (measured on a Xenio, 2 s). The datetime row builds the next field on
+        the current state, so the old date must not come back in between.
+        """
+        device = self.data.devices.get(device_id) if self.data else None
+        if device is None:
+            return
+        now = time.monotonic()
+        if now >= device._timed_start_hold_until:
+            device._timed_start_replaced.clear()
+        device._timed_start_replaced.add(device.timed_start)
+        device._timed_start_replaced.discard(b64)
+        device._timed_start_hold_until = now + SCHEDULE_WRITE_HOLD
+        device.timed_start = b64
+        self.async_update_listeners()
 
     def _apply_combi_limit(
         self, device_id: str, payload: dict[str, Any]
@@ -1454,7 +1479,12 @@ def _apply_state_data(device: HarviaDeviceData, data: dict[str, Any]) -> None:
         except (TypeError, ValueError):
             pass
     if "timedStart" in data:
-        device.timed_start = data["timedStart"] or None
+        timed_start = data["timedStart"] or None
+        if (
+            timed_start not in device._timed_start_replaced
+            or time.monotonic() >= device._timed_start_hold_until
+        ):
+            device.timed_start = timed_start
     if "doorOpen" in data:
         device.door_open = _to_bool(data["doorOpen"])
     if isinstance(data.get("cloudConnected"), bool):

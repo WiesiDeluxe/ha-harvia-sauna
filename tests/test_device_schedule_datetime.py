@@ -12,6 +12,7 @@ from custom_components.harvia_sauna.const import (
     DOMAIN,
 )
 from custom_components.harvia_sauna.coordinator import (
+    _apply_state_data,
     decode_timed_start,
     encode_timed_start,
 )
@@ -71,3 +72,22 @@ async def test_set_the_time_field_by_field_then_arm(
 async def test_fenix_has_no_such_field(hass: HomeAssistant) -> None:
     await _setup(hass, API_PROVIDER_HARVIAIO)
     assert _entity(hass, "datetime") is None
+
+
+async def test_the_replaced_schedule_does_not_come_back(hass: HomeAssistant) -> None:
+    """The cloud sent the old schedule once more 2 s after a write (measured)."""
+    _, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    device = next(iter(hass.data[DOMAIN].values())).data.devices[DEVICE_ID]
+    now = dt_util.utcnow().replace(second=0, microsecond=0)
+    old, app = (encode_timed_start(True, now + dt.timedelta(days=d), 90, 72) for d in (1, 3))
+    device.timed_start = old
+    await _set(hass, now + dt.timedelta(days=2))
+    written = api.writes[-1][1]["timedStart"]
+
+    _apply_state_data(device, {"timedStart": old})
+    assert device.timed_start == written
+    _apply_state_data(device, {"timedStart": app})
+    assert device.timed_start == app, "a change made in the app still shows"
+    device._timed_start_hold_until = 0
+    _apply_state_data(device, {"timedStart": old})
+    assert device.timed_start == old, "only held for a moment"

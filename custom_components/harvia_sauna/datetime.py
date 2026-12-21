@@ -145,7 +145,3 @@ class HarviaDeviceScheduleDateTime(HarviaBaseEntity, DateTimeEntity):
         await self.coordinator.async_request_state_change(
             self._device_id, {"timedStart": b64}
         )
-        # Shown at once and not read back: the cloud may still return the old
-        # schedule, and the row builds the next field on the current state.
-        device.timed_start = b64
-        self.coordinator.async_update_listeners()
