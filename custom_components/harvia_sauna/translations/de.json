@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Geräte-Zeitplan aktiv"
+      },
+      "next_session": {
+        "name": "Nächster Saunagang aktiv"
       }
     },
     "sensor": {

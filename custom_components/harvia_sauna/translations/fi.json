@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Laitteen ajastus käytössä"
+      },
+      "next_session": {
+        "name": "Seuraava saunomiskerta käytössä"
       }
     },
     "sensor": {

@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Programmazione dispositivo attiva"
+      },
+      "next_session": {
+        "name": "Prossima sessione attiva"
       }
     },
     "sensor": {

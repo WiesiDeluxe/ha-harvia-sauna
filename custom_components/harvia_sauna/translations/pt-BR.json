@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Agendamento do dispositivo ativado"
+      },
+      "next_session": {
+        "name": "Próxima sessão ativada"
       }
     },
     "sensor": {

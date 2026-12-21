@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Seadme ajakava aktiivne"
+      },
+      "next_session": {
+        "name": "Järgmine seanss aktiivne"
       }
     },
     "sensor": {

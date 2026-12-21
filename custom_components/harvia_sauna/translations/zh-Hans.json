@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "设备计划已启用"
+      },
+      "next_session": {
+        "name": "下次会话已启用"
       }
     },
     "sensor": {

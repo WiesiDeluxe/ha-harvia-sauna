@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Device schedule armed"
+      },
+      "next_session": {
+        "name": "Next session armed"
       }
     },
     "sensor": {

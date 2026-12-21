@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Harmonogram urządzenia aktywny"
+      },
+      "next_session": {
+        "name": "Następna sesja aktywna"
       }
     },
     "sensor": {
