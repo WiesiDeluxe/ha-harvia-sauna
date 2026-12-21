@@ -7,12 +7,15 @@ could not send the time of day at all (RangeError in the browser).
 """
 import datetime as dt
 
+import pytest
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from custom_components.harvia_sauna.const import API_PROVIDER_MYHARVIA, DOMAIN
+from custom_components.harvia_sauna.coordinator import encode_timed_start
 
 from .test_setup import DEVICE_ID, _setup
 
@@ -86,3 +89,28 @@ async def test_actions_show_in_the_entities_at_once(hass: HomeAssistant) -> None
 
     await hass.services.async_call(DOMAIN, "cancel_preheat", {}, blocking=True)
     assert hass.states.get(entity_id).state == STATE_UNKNOWN
+
+
+@pytest.mark.parametrize("stored", ["expired", "none"])
+async def test_arming_without_a_usable_plan_is_refused(
+    hass: HomeAssistant, stored: str
+) -> None:
+    api, coordinator = await _prepare(hass)
+    if stored == "expired":
+        coordinator.data.devices[DEVICE_ID].timed_start = encode_timed_start(
+            False, dt_util.utcnow() - dt.timedelta(days=5), 180, 72
+        )
+    target = {"entity_id": _entity(hass, "switch", "scheduled_start")}
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call("switch", "turn_on", target, blocking=True)
+    assert api.writes == []
+
+
+async def test_a_future_plan_can_still_be_armed(hass: HomeAssistant) -> None:
+    api, coordinator = await _prepare(hass)
+    coordinator.data.devices[DEVICE_ID].timed_start = encode_timed_start(
+        False, dt_util.utcnow() + dt.timedelta(hours=5), 180, 72
+    )
+    target = {"entity_id": _entity(hass, "switch", "scheduled_start")}
+    await hass.services.async_call("switch", "turn_on", target, blocking=True)
+    assert "timedStart" in api.writes[0][1]
