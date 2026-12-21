@@ -63,7 +63,15 @@ To change model/power later: **⋮** → **Reconfigure**
 | Thermostat | Set target temperature, operating mode. The heater takes whole °C. With Home Assistant set to °F a request is rounded to the nearest °C, and a step that would round back to the current target moves it by 1 °C in the direction asked for (since 2.11.0; before, raising by 1 °F had no effect) |
 
 ### Switches
-Power, Light, Fan, Steamer, Aroma, Auto Light, Auto Fan, Dehumidifier, Device schedule armed *(Xenio, v2.9.0+)*
+Power, Light, Fan, Steamer, Aroma, Auto Light, Auto Fan, Dehumidifier, Next session armed, Device schedule armed *(Xenio, v2.9.0+)*
+
+### Date and time
+| Entity | Description |
+|--------|-------------|
+| Next session | When the sauna should be ready. Home Assistant works out the start and switches the heater on, so it has to be running then. Setting a future time arms it directly. **Next session armed** turns the plan off and on again and keeps the time until Home Assistant restarts |
+| Device schedule *(Xenio)* | Ready time of the schedule stored in the heater, which starts by itself. A new time is stored disarmed; turn on **Device schedule armed** to use it. See [Device schedule](#device-schedule-xenio-v290) |
+
+The two are separate. If both are armed, both can start the heater.
 
 ### Sensors
 | Entity | Description |
@@ -261,6 +269,7 @@ Everything below was measured on a Xenio CX110 before the feature was implemente
 - **Ignition** happens at `ready_at − heat-up time` (the *Vorwärmzeit* configured in the app), verified to the second. With a 60 min heat-up time and `ready_at` 18:00 the heater starts at 17:00.
 - **Duration counts from `ready_at`**, not from ignition. `remainingTime` at ignition = heat-up time + duration.
 - The sensor **Device schedule** shows the ready time only while the plan is armed and in the future. The switch **Device schedule armed** toggles byte 0 of the plan exactly like the app's *Aktivieren* toggle — the stored plan is kept.
+- The field **Device schedule** sets the ready time. The duration and target temperature are kept from the stored plan, or taken from the heater's own settings if there is none. Changing the time disarms the plan.
 - **A consumed schedule is not cleared by the heater.** After ignition the plan stays armed with a past ready time; the sensor reports it as *not planned* (`expired: true`).
 - **Rest period:** the panel can silently refuse a scheduled start (the app shows *Ruhezeitraum*). This state is **not visible** in the cloud data, so the sensor may show a plan that will not fire. Observed once after a manual stop shortly before the scheduled ignition; a manual start always works.
 - Duration is stored in 15-minute units, so 90 min works here although the session-duration number is floored to whole hours by the heater (see below).
