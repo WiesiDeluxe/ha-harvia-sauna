@@ -1,9 +1,13 @@
 """Datetime platform for Harvia Sauna — the preheat target time.
 
 A single datetime entity "Next session" that reads from and writes to the
-preheat scheduler. Setting a value schedules a preheat; clearing it (or
-setting a past time) cancels. The heater is switched on automatically in
-time to reach the target temperature by this moment.
+preheat scheduler. Setting a value schedules a preheat; setting a past time
+cancels. The heater is switched on automatically in time to reach the target
+temperature by this moment.
+
+A past value stays visible although nothing is planned: Home Assistant's
+datetime row sends one call per field and edits the current state, so today's
+date arrives as today 00:00 and the time can only be added to a valid state.
 """
 
 from __future__ import annotations
@@ -52,11 +56,11 @@ class HarviaNextSessionDateTime(HarviaBaseEntity, DateTimeEntity):
 
     @property
     def native_value(self) -> dt.datetime | None:
-        """Return the scheduled ready-at time."""
+        """Return the scheduled ready-at time, or a past value as entered."""
         scheduler = getattr(self.coordinator, "preheat", None)
         if scheduler is None:
             return None
-        return scheduler.ready_at
+        return scheduler.ready_at or scheduler.draft
 
     async def async_set_value(self, value: dt.datetime) -> None:
         """Schedule (or cancel) a preheat for this device."""
@@ -64,7 +68,7 @@ class HarviaNextSessionDateTime(HarviaBaseEntity, DateTimeEntity):
         if scheduler is None:
             return
         if value <= dt_util.utcnow():
-            await scheduler.async_cancel()
+            await scheduler.async_cancel(draft=value)
         else:
             await scheduler.async_set_schedule(
                 value, target_temp=None, device_id=self._device_id
