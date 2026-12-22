@@ -5,6 +5,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.harvia_sauna.const import (
     API_PROVIDER_HARVIAIO,
@@ -91,3 +92,25 @@ async def test_the_replaced_schedule_does_not_come_back(hass: HomeAssistant) -> 
     device._timed_start_hold_until = 0
     _apply_state_data(device, {"timedStart": old})
     assert device.timed_start == old, "only held for a moment"
+
+
+async def test_a_disarm_the_heater_did_not_take_shows_when_the_hold_ends(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to("2026-12-20T12:00:00+00:00")
+    _, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    coordinator = next(iter(hass.data[DOMAIN].values()))
+    armed = encode_timed_start(True, dt_util.utcnow() + dt.timedelta(days=1), 90, 72)
+    api.state_overrides["timedStart"] = armed  # the cloud keeps the old schedule
+    await coordinator.async_refresh()
+    switch = _entity(hass, "switch")
+    assert hass.states.get(switch).state == "on"
+
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": switch}, blocking=True
+    )
+    for seconds, state in ((29, "off"), (2, "on")):  # 30 s in total
+        freezer.tick(seconds)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert hass.states.get(switch).state == state

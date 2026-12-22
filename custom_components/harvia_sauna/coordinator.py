@@ -501,6 +501,7 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         self.session_options = parse_session_options(dict(config_entry.options))
         self._ext_sensor_unsub = None
         self._start_verify_unsub = None  # see _schedule_start_verify
+        self._schedule_verify_unsub = None  # see _apply_schedule_write_locally
 
     async def async_setup(self) -> None:
         """Set up real-time push updates if supported by the provider."""
@@ -650,6 +651,9 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         if self._start_verify_unsub is not None:
             self._start_verify_unsub()
             self._start_verify_unsub = None
+        if self._schedule_verify_unsub is not None:
+            self._schedule_verify_unsub()
+            self._schedule_verify_unsub = None
         # Bounded: an unload that waits on a dead socket never finishes, and
         # Home Assistant has no timeout of its own for it.
         try:
@@ -1157,6 +1161,9 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         The cloud sent the replaced schedule once more right after a write
         (measured on a Xenio, 2 s). The datetime row builds the next field on
         the current state, so the old date must not come back in between.
+
+        The state is read again when the hold ends: if the heater did not take
+        the write, the entities must not keep showing it until the next poll.
         """
         device = self.data.devices.get(device_id) if self.data else None
         if device is None:
@@ -1169,6 +1176,17 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         device._timed_start_hold_until = now + SCHEDULE_WRITE_HOLD
         device.timed_start = b64
         self.async_update_listeners()
+
+        if self._schedule_verify_unsub is not None:
+            self._schedule_verify_unsub()
+
+        async def _verify(_now: Any) -> None:
+            self._schedule_verify_unsub = None
+            await self.async_request_refresh()
+
+        self._schedule_verify_unsub = async_call_later(
+            self.hass, SCHEDULE_WRITE_HOLD, _verify
+        )
 
     def _apply_combi_limit(
         self, device_id: str, payload: dict[str, Any]
