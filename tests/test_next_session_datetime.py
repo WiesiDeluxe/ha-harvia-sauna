@@ -78,7 +78,7 @@ async def test_past_time_cancels_and_the_cancel_action_empties_the_field(
 
 async def test_actions_show_in_the_entities_at_once(hass: HomeAssistant) -> None:
     """Without waiting for the next poll or push."""
-    _, coordinator = await _prepare(hass)
+    await _prepare(hass)
     entity_id = _entity(hass, "datetime", "next_session")
     ready_at = (dt_util.utcnow() + dt.timedelta(hours=12)).replace(microsecond=0)
 
