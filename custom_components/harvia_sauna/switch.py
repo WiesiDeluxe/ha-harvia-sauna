@@ -11,6 +11,7 @@ from homeassistant.components.switch import SwitchEntity, SwitchEntityDescriptio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
@@ -249,8 +250,9 @@ class HarviaScheduleSwitch(HarviaBaseEntity, SwitchEntity):
 
     Mirrors the MyHarvia app toggle: disabling keeps ready time, duration and
     temperature (byte 0 only). A consumed schedule (ready_at in the past) is
-    reported off. Turning on without a stored plan is refused with a warning
-    — use the set_schedule service to create one.
+    reported off. Turning on without a stored plan, or with one whose ready
+    time has passed, is refused with an error — use the set_schedule service
+    to create one.
     """
 
     _attr_translation_key = "scheduled_start"
@@ -290,6 +292,20 @@ class HarviaScheduleSwitch(HarviaBaseEntity, SwitchEntity):
         await self.coordinator.async_request_refresh()
 
     async def async_turn_on(self, **kwargs) -> None:
+        device = self._get_device_data()
+        if device and not decode_timed_start(device.timed_start):
+            raise HomeAssistantError(
+                "No schedule is stored in the heater. Create one with the "
+                "harvia_sauna.set_schedule action first. Nothing was changed. "
+                "A time set in Next session is separate and needs no switch."
+            )
+        if device and schedule_state(device)[1]["expired"]:
+            raise HomeAssistantError(
+                "The ready time of the schedule stored in the heater has "
+                "passed. Set a new one with the harvia_sauna.set_schedule "
+                "action. Nothing was changed. A time set in Next session is "
+                "separate and needs no switch."
+            )
         await self._write_enabled(True)
 
     async def async_turn_off(self, **kwargs) -> None:

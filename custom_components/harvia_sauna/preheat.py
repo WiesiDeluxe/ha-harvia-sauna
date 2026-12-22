@@ -65,6 +65,8 @@ class PreheatScheduler:
         # Active schedule: {"ready_at": datetime, "target_temp": float,
         #                   "device_id": str}
         self._schedule: dict[str, Any] | None = None
+        # Past value entered in the datetime entity: shown, never planned
+        self.draft: dt.datetime | None = None
         self._planned_start: dt.datetime | None = None
         self._unsub_interval: Any = None
         self._unsub_start: Any = None
@@ -152,11 +154,13 @@ class PreheatScheduler:
             "target_temp": target,
             "device_id": device_id,
         }
+        self.draft = None
         self._started = False
         self._retries = 0
         await self._async_persist()
         self._arm_interval()
         self._recompute()
+        self._coordinator.async_update_listeners()
         _LOGGER.info(
             "Preheat: scheduled ready-at %s (target %s°C, device %s)",
             ready_at.isoformat(),
@@ -164,13 +168,15 @@ class PreheatScheduler:
             device_id,
         )
 
-    async def async_cancel(self) -> None:
+    async def async_cancel(self, draft: dt.datetime | None = None) -> None:
         """Cancel the active schedule."""
+        self.draft = draft
         self._clear_timers()
         self._schedule = None
         self._planned_start = None
         self._started = False
         await self._store.async_remove()
+        self._coordinator.async_update_listeners()
         _LOGGER.info("Preheat: schedule cancelled")
 
     def async_teardown(self) -> None:
