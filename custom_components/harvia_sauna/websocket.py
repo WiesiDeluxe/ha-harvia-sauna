@@ -12,6 +12,7 @@ import uuid
 from typing import Any, Callable
 
 import websockets
+import websockets.exceptions
 
 from .api import HarviaApiClient
 from .const import (
