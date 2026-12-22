@@ -10,6 +10,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.harvia_sauna.const import DOMAIN
 
 from .test_next_session_datetime import _entity, _prepare, _set
+from .test_next_session_early_start import VIENNA, _starts, _tick
 from .test_setup import DEVICE_ID
 
 
@@ -62,3 +63,36 @@ async def test_no_usable_time_is_refused(hass: HomeAssistant, shown: str) -> Non
         await _switch(hass, "turn_on")
     assert coordinator.preheat.ready_at is None
     assert api.writes == []
+
+
+async def test_exactly_midnight_can_be_planned_with_the_switch(
+    hass: HomeAssistant, freezer
+) -> None:
+    """The field only shows 00:00 (issue #26). The switch plans it, at once."""
+    await hass.config.async_set_time_zone(VIENNA)
+    freezer.move_to("2026-12-20T22:30:00+00:00")
+    api, coordinator = await _prepare(hass)
+    midnight = dt.datetime(2026, 12, 20, 23, tzinfo=dt.UTC)  # 21 Dec 00:00 local
+    await _set(hass, midnight)
+    assert hass.states.get(_entity(hass, "switch", "next_session")).state == "off"
+    await _tick(hass, freezer, 2)
+    assert api.writes == []
+
+    assert await _switch(hass, "turn_on") == "on"
+    assert coordinator.preheat.ready_at == midnight
+    await _tick(hass, freezer, 2)
+    assert len(_starts(api)) == 1, "no waiting time after the switch"
+    coordinator.preheat.async_teardown()
+
+
+async def test_switching_off_inside_the_waiting_time_prevents_the_start(
+    hass: HomeAssistant, freezer
+) -> None:
+    freezer.move_to("2026-12-20T17:50:00+00:00")
+    api, coordinator = await _prepare(hass)
+    await _set(hass, dt.datetime(2026, 12, 20, 18, tzinfo=dt.UTC))
+    await _tick(hass, freezer, 10)
+    assert await _switch(hass, "turn_off") == "off"
+    await _tick(hass, freezer, 5 * 60)
+    assert api.writes == []
+    assert coordinator.preheat.ready_at is None
