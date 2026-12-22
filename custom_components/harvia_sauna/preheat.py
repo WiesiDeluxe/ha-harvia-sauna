@@ -71,11 +71,12 @@ class PreheatScheduler:
         #                   "device_id": str}
         self._schedule: dict[str, Any] | None = None
         # Time shown in the datetime entity but not planned: entered in the
-        # past, a date without a time, or switched off. Not persisted, so a restart empties it.
+        # past, a date without a time, or switched off. Not persisted, so a
+        # restart empties it.
         self.draft: dt.datetime | None = None
+        self._draft_target: float | None = None
         # No start before this moment: set by a change in the datetime entity
         self._hold_until: dt.datetime | None = None
-        self._draft_target: float | None = None
         self._planned_start: dt.datetime | None = None
         self._unsub_interval: Any = None
         self._unsub_start: Any = None
@@ -222,7 +223,10 @@ class PreheatScheduler:
         self._draft_target = schedule["target_temp"]
 
     async def async_arm(self, device_id: str) -> None:
-        """Plan the time shown in the datetime entity again."""
+        """Plan the time shown in the datetime entity, also exactly midnight.
+
+        Without settle: the switch is a decision, not a field being filled in.
+        """
         if self._schedule is not None:
             return
         if self.draft is None or self.draft <= dt_util.utcnow():

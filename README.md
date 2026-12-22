@@ -68,7 +68,7 @@ Power, Light, Fan, Steamer, Aroma, Auto Light, Auto Fan, Dehumidifier, Next sess
 ### Date and time
 | Entity | Description |
 |--------|-------------|
-| Next session | When the sauna should be ready. Home Assistant works out the start and switches the heater on, so it has to be running then. Setting a future time arms it directly. **Next session armed** turns the plan off and on again and keeps the time until Home Assistant restarts |
+| Next session | When the sauna should be ready. Home Assistant works out the start and switches the heater on, so it has to be running then. Setting a future time arms it directly, and a start that is due at once waits a minute so the time can still be changed. While nothing is planned, a date at 00:00 is only shown; to plan exactly midnight, turn on **Next session armed**. The switch turns the plan off and on again and keeps the time until Home Assistant restarts |
 | Device schedule *(Xenio)* | Ready time of the schedule stored in the heater, which starts by itself. A new time is stored disarmed; turn on **Device schedule armed** to use it. See [Device schedule](#device-schedule-xenio-v290) |
 
 The two are separate. If both are armed, both can start the heater.

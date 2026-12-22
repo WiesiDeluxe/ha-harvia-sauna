@@ -1,8 +1,8 @@
 """Datetime platform for Harvia Sauna — when the sauna should be ready.
 
-"Next session" is the smart preheat, planned in Home Assistant. It reads from and writes to the
-preheat scheduler. Setting a value schedules a preheat; setting a past time
-cancels. The heater is switched on automatically in time to reach the target
+"Next session" is the smart preheat, planned in Home Assistant. It reads from
+and writes to the preheat scheduler. Setting a value schedules a preheat;
+setting a past time cancels. The heater is switched on automatically in time to reach the target
 temperature by this moment.
 
 A past value stays visible although nothing is planned: Home Assistant's
@@ -12,7 +12,8 @@ date arrives as today 00:00 and the time can only be added to a valid state.
 Two guards against a start nobody asked for (issue #26). While nothing is
 planned, 00:00 counts as "no time yet": it is shown but not planned. And a
 start that is due at once after a change here waits a minute, so a value the
-row built from an old time can still be corrected.
+row built from an old time can still be corrected. The switch "Next session
+armed" plans the shown time as it is, without waiting, also at 00:00.
 
 "Device schedule" (Xenio) is the one-shot schedule stored in the heater. A new
 time is always stored disarmed, for the same reason: today or tomorrow 00:00
