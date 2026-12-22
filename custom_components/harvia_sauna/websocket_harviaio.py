@@ -13,6 +13,7 @@ import uuid
 from typing import Any, Awaitable, Callable
 
 import websockets
+import websockets.exceptions
 
 from .api_harviaio import (
     HarviaIoApiClient,
