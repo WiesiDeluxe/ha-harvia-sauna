@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Kerise mudel",
           "heater_power": "Kerise võimsus (kW)"
+        },
+        "data_description": {
+          "heater_power": "Vali väärtus või sisesta enda oma kilovattides, nt 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Kerise võimsus (kW)",
           "password": "Uus parool (jäta tühjaks kui ei muutu)",
           "username": "E-post"
+        },
+        "data_description": {
+          "heater_power": "Vali väärtus või sisesta enda oma kilovattides, nt 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Vigased sisselogimisandmed. Kontrolli oma MyHarvia rakenduse sisselogimist.",
       "cannot_connect": "MyHarvia pilvega ei saa ühendust. Proovi hiljem uuesti.",
       "unknown": "Ilmnes ootamatu viga.",
-      "password_required": "Parool on nõutav kasutajanime muutmisel."
+      "password_required": "Parool on nõutav kasutajanime muutmisel.",
+      "invalid_power": "Sisesta kerise võimsus kilovattides, vahemikus 1 kuni 50."
     },
     "abort": {
       "already_configured": "See konto on juba seadistatud.",

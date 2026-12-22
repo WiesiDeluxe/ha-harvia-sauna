@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Kiuasmalli",
           "heater_power": "Kiukaan teho (kW)"
+        },
+        "data_description": {
+          "heater_power": "Valitse arvo tai kirjoita oma arvo kilowatteina, esim. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Kiukaan teho (kW)",
           "password": "Uusi salasana (jätä tyhjäksi jos ei muutu)",
           "username": "Sähköposti"
+        },
+        "data_description": {
+          "heater_power": "Valitse arvo tai kirjoita oma arvo kilowatteina, esim. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Virheelliset kirjautumistiedot. Tarkista MyHarvia-sovelluksen kirjautumistiedot.",
       "cannot_connect": "Yhteyttä MyHarvia-pilvipalveluun ei saada. Yritä myöhemmin uudelleen.",
       "unknown": "Odottamaton virhe.",
-      "password_required": "Salasana vaaditaan kun käyttäjänimi vaihdetaan."
+      "password_required": "Salasana vaaditaan kun käyttäjänimi vaihdetaan.",
+      "invalid_power": "Anna kiukaan teho kilowatteina, väliltä 1–50."
     },
     "abort": {
       "already_configured": "Tämä tili on jo määritetty.",

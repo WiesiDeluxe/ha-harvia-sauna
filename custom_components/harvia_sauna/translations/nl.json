@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Kachelmodel",
           "heater_power": "Kachelvermogen (kW)"
+        },
+        "data_description": {
+          "heater_power": "Kies een waarde of voer zelf een waarde in kW in, bijv. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Kachelvermogen (kW)",
           "password": "Nieuw wachtwoord (leeg laten als ongewijzigd)",
           "username": "E-mail"
+        },
+        "data_description": {
+          "heater_power": "Kies een waarde of voer zelf een waarde in kW in, bijv. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Ongeldige inloggegevens. Controleer je MyHarvia-appinlog.",
       "cannot_connect": "Kan geen verbinding maken met de MyHarvia-cloud. Probeer het later opnieuw.",
       "unknown": "Er is een onverwachte fout opgetreden.",
-      "password_required": "Wachtwoord is vereist bij wijziging van gebruikersnaam."
+      "password_required": "Wachtwoord is vereist bij wijziging van gebruikersnaam.",
+      "invalid_power": "Voer het vermogen van de kachel in kW in, tussen 1 en 50."
     },
     "abort": {
       "already_configured": "Dit account is al geconfigureerd.",

@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Model pieca",
           "heater_power": "Moc pieca (kW)"
+        },
+        "data_description": {
+          "heater_power": "Wybierz wartość lub wpisz własną w kW, np. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Moc pieca (kW)",
           "password": "Nowe hasło (pozostaw puste jeśli bez zmian)",
           "username": "E-mail"
+        },
+        "data_description": {
+          "heater_power": "Wybierz wartość lub wpisz własną w kW, np. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Nieprawidłowe dane logowania. Sprawdź login w aplikacji MyHarvia.",
       "cannot_connect": "Nie można połączyć się z chmurą MyHarvia. Spróbuj ponownie później.",
       "unknown": "Wystąpił nieoczekiwany błąd.",
-      "password_required": "Hasło jest wymagane przy zmianie nazwy użytkownika."
+      "password_required": "Hasło jest wymagane przy zmianie nazwy użytkownika.",
+      "invalid_power": "Podaj moc pieca w kW, od 1 do 50."
     },
     "abort": {
       "already_configured": "To konto jest już skonfigurowane.",

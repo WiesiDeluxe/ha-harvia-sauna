@@ -97,6 +97,10 @@ HEATER_POWER_OPTIONS: dict[str, str] = {
     "20.0": "20.0 kW",
 }
 
+# Any other rating can be typed in (issue #25: EOS Cubo2, 7.5 kW)
+HEATER_POWER_MIN_KW = 1.0
+HEATER_POWER_MAX_KW = 50.0
+
 # Heater
 DEFAULT_HEATER_POWER_W = 10800  # Default Nennleistung in Watt (10.8 kW)
 
@@ -260,6 +264,10 @@ START_VERIFY_DELAY_SEC = 60
 PREHEAT_RECOMPUTE_INTERVAL_MIN = 15
 PREHEAT_START_VERIFY_DELAY_SEC = 60
 PREHEAT_START_MAX_RETRIES = 3
+# s a start that became due through the "Next session" field is held back
+# after the last change there. The datetime row sends the date and the time
+# as two calls, so the first value can be one nobody chose (issue #26).
+PREHEAT_FIELD_SETTLE_SEC = 60
 
 SERVICE_READY_AT = "ready_at"
 SERVICE_CANCEL_PREHEAT = "cancel_preheat"

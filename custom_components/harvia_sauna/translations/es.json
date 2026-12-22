@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Modelo de estufa",
           "heater_power": "Potencia de estufa (kW)"
+        },
+        "data_description": {
+          "heater_power": "Elija un valor o escriba el suyo en kW, p. ej. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Potencia del calentador (kW)",
           "password": "Nueva contraseña (dejar vacío si no cambia)",
           "username": "E-mail"
+        },
+        "data_description": {
+          "heater_power": "Elija un valor o escriba el suyo en kW, p. ej. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Credenciales no válidas. Verifica tus datos de acceso de la app MyHarvia.",
       "cannot_connect": "No se puede conectar con la nube de MyHarvia. Inténtalo de nuevo más tarde.",
       "unknown": "Se ha producido un error inesperado.",
-      "password_required": "La contraseña es obligatoria al cambiar el nombre de usuario."
+      "password_required": "La contraseña es obligatoria al cambiar el nombre de usuario.",
+      "invalid_power": "Introduzca la potencia del calentador en kW, entre 1 y 50."
     },
     "abort": {
       "already_configured": "Esta cuenta ya está configurada.",

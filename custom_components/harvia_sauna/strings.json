@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Heater model",
           "heater_power": "Heater power (kW)"
+        },
+        "data_description": {
+          "heater_power": "Pick a value or type your own in kW, e.g. 7.5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "password": "New password (optional)",
           "heater_model": "Heater model",
           "heater_power": "Heater power (kW)"
+        },
+        "data_description": {
+          "heater_power": "Pick a value or type your own in kW, e.g. 7.5."
         }
       }
     },
@@ -41,6 +47,7 @@
       "invalid_auth": "Invalid credentials. Please verify your Harvia account login.",
       "cannot_connect": "Cannot connect to the Harvia cloud API. Please try again later.",
       "password_required": "Enter a new password when changing the email.",
+      "invalid_power": "Enter the heater power in kW, between 1 and 50.",
       "unknown": "An unexpected error occurred."
     },
     "abort": {

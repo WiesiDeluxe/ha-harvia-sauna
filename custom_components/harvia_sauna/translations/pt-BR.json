@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Modelo do aquecedor",
           "heater_power": "Potência do aquecedor (kW)"
+        },
+        "data_description": {
+          "heater_power": "Escolha um valor ou digite o seu em kW, por exemplo 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Potência do aquecedor (kW)",
           "password": "Nova senha (deixe em branco se inalterada)",
           "username": "E-mail"
+        },
+        "data_description": {
+          "heater_power": "Escolha um valor ou digite o seu em kW, por exemplo 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Credenciais inválidas. Verifique seu login no app MyHarvia.",
       "cannot_connect": "Não foi possível conectar à nuvem MyHarvia. Tente novamente mais tarde.",
       "unknown": "Ocorreu um erro inesperado.",
-      "password_required": "Senha é obrigatória ao alterar o nome de usuário."
+      "password_required": "Senha é obrigatória ao alterar o nome de usuário.",
+      "invalid_power": "Informe a potência do aquecedor em kW, entre 1 e 50."
     },
     "abort": {
       "already_configured": "Esta conta já está configurada.",

@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Ovnsmodell",
           "heater_power": "Ovnseffekt (kW)"
+        },
+        "data_description": {
+          "heater_power": "Velg en verdi, eller skriv inn din egen i kW, f.eks. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Ovnseffekt (kW)",
           "password": "Nytt passord (la stå tomt hvis uendret)",
           "username": "E-post"
+        },
+        "data_description": {
+          "heater_power": "Velg en verdi, eller skriv inn din egen i kW, f.eks. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Ugyldig innlogging. Sjekk MyHarvia-appinnloggingen.",
       "cannot_connect": "Kan ikke koble til MyHarvia-skyen. Prøv igjen senere.",
       "unknown": "En uventet feil oppstod.",
-      "password_required": "Passord er påkrevd ved endring av brukernavn."
+      "password_required": "Passord er påkrevd ved endring av brukernavn.",
+      "invalid_power": "Oppgi ovnens effekt i kW, mellom 1 og 50."
     },
     "abort": {
       "already_configured": "Denne kontoen er allerede konfigurert.",

@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Kályha modell",
           "heater_power": "Kályha teljesítmény (kW)"
+        },
+        "data_description": {
+          "heater_power": "Válasszon értéket, vagy írja be a sajátját kW-ban, pl. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Kályha teljesítmény (kW)",
           "password": "Új jelszó (hagyja üresen ha nem változik)",
           "username": "E-mail"
+        },
+        "data_description": {
+          "heater_power": "Válasszon értéket, vagy írja be a sajátját kW-ban, pl. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Érvénytelen bejelentkezési adatok. Ellenőrizze MyHarvia alkalmazás bejelentkezését.",
       "cannot_connect": "Nem lehet csatlakozni a MyHarvia felhőhöz. Próbálja újra később.",
       "unknown": "Váratlan hiba történt.",
-      "password_required": "Jelszó szükséges a felhasználónév módosításakor."
+      "password_required": "Jelszó szükséges a felhasználónév módosításakor.",
+      "invalid_power": "Adja meg a fűtőteljesítményt kW-ban, 1 és 50 között."
     },
     "abort": {
       "already_configured": "Ez a fiók már be van állítva.",

@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "히터 모델",
           "heater_power": "히터 출력 (kW)"
+        },
+        "data_description": {
+          "heater_power": "값을 선택하거나 kW 단위로 직접 입력하세요(예: 7.5)."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "히터 출력 (kW)",
           "password": "새 비밀번호 (변경하지 않으면 비워두세요)",
           "username": "이메일"
+        },
+        "data_description": {
+          "heater_power": "값을 선택하거나 kW 단위로 직접 입력하세요(예: 7.5)."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "잘못된 자격 증명입니다. MyHarvia 앱 로그인을 확인하세요.",
       "cannot_connect": "MyHarvia 클라우드에 연결할 수 없습니다. 나중에 다시 시도하세요.",
       "unknown": "예상치 못한 오류가 발생했습니다.",
-      "password_required": "사용자 이름 변경 시 비밀번호가 필요합니다."
+      "password_required": "사용자 이름 변경 시 비밀번호가 필요합니다.",
+      "invalid_power": "히터 출력을 1~50 kW 사이로 입력하세요."
     },
     "abort": {
       "already_configured": "이 계정은 이미 설정되어 있습니다.",

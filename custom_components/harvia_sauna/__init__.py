@@ -15,7 +15,11 @@ from homeassistant.const import (
     Platform,
 )
 from homeassistant.core import Event, HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    ServiceValidationError,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
@@ -211,7 +215,7 @@ def _apply_heater_power(
     """Apply configured heater power to all devices."""
     power_kw_str = entry.data.get(CONF_HEATER_POWER, "")
     try:
-        heater_power_w = int(float(power_kw_str) * 1000)
+        heater_power_w = round(float(power_kw_str) * 1000)
     except (ValueError, TypeError):
         heater_power_w = DEFAULT_HEATER_POWER_W
 
@@ -326,6 +330,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
         ready_at = call.data["ready_at"]
         if ready_at.tzinfo is None:
             ready_at = dt_util.as_local(ready_at)
+        if ready_at <= dt_util.utcnow():
+            # Up to 2.11.0b12 this was planned, found overdue and the heater
+            # was switched on at once (issue #26).
+            raise ServiceValidationError(
+                f"ready_at {ready_at.isoformat()} is in the past. Nothing was "
+                "planned and the heater was not started."
+            )
         await coordinator.preheat.async_set_schedule(
             dt_util.as_utc(ready_at),
             call.data.get("target_temp"),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -22,6 +23,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -88,6 +90,8 @@ from .const import (
     DEFAULT_SESSION_END_MODE,
     DOMAIN,
     HEATER_MODELS,
+    HEATER_POWER_MAX_KW,
+    HEATER_POWER_MIN_KW,
     HEATER_POWER_OPTIONS,
     LIGHT_SYNC_BIDIRECTIONAL,
     LIGHT_SYNC_OFF,
@@ -111,10 +115,37 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
     }
 )
 
+HEATER_POWER_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=[
+            SelectOptionDict(value=value, label=label)
+            for value, label in HEATER_POWER_OPTIONS.items()
+        ],
+        mode=SelectSelectorMode.DROPDOWN,
+        custom_value=True,
+    )
+)
+
+
+def parse_heater_power(value: Any) -> str | None:
+    """Turn a picked or typed power into the stored form, e.g. "7.5".
+
+    Accepts a decimal comma and a "kW" behind the number. None if it is no
+    plausible rating in kW (a value typed in watts, for example).
+    """
+    text = str(value).strip().lower().removesuffix("kw").strip().replace(",", ".")
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", text):
+        return None
+    power = round(float(text), 2)
+    if not HEATER_POWER_MIN_KW <= power <= HEATER_POWER_MAX_KW:
+        return None
+    return str(power)
+
+
 STEP_HEATER_DATA_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HEATER_MODEL, default="other"): vol.In(HEATER_MODELS),
-        vol.Required(CONF_HEATER_POWER, default="10.8"): vol.In(HEATER_POWER_OPTIONS),
+        vol.Required(CONF_HEATER_POWER, default="10.8"): HEATER_POWER_SELECTOR,
     }
 )
 
@@ -210,7 +241,19 @@ class HarviaSaunaConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Step 2: Heater model and power selection."""
+        errors: dict[str, str] = {}
+
         if user_input is not None:
+            power = parse_heater_power(user_input[CONF_HEATER_POWER])
+            if power is None:
+                errors[CONF_HEATER_POWER] = "invalid_power"
+                # Show the form again with what was entered
+                self._detected_model = user_input[CONF_HEATER_MODEL]
+                self._detected_power = user_input[CONF_HEATER_POWER]
+            else:
+                user_input = {**user_input, CONF_HEATER_POWER: power}
+
+        if user_input is not None and not errors:
             # Merge both steps' data
             full_data = {**self._user_input, **user_input}
 
@@ -243,13 +286,14 @@ class HarviaSaunaConfigFlow(ConfigFlow, domain=DOMAIN):
                 ): vol.In(HEATER_MODELS),
                 vol.Required(
                     CONF_HEATER_POWER, default=self._detected_power
-                ): vol.In(HEATER_POWER_OPTIONS),
+                ): HEATER_POWER_SELECTOR,
             }
         )
 
         return self.async_show_form(
             step_id="heater",
             data_schema=schema,
+            errors=errors,
         )
 
     async def async_step_reauth(
@@ -283,7 +327,10 @@ class HarviaSaunaConfigFlow(ConfigFlow, domain=DOMAIN):
             )
             username_changed = new_username != current_username
 
-            if username_changed and not password_changed:
+            power = parse_heater_power(user_input[CONF_HEATER_POWER])
+            if power is None:
+                errors[CONF_HEATER_POWER] = "invalid_power"
+            elif username_changed and not password_changed:
                 errors["base"] = "password_required"
             else:
                 candidate_password = (
@@ -312,7 +359,7 @@ class HarviaSaunaConfigFlow(ConfigFlow, domain=DOMAIN):
                     updated_data = {
                         **entry.data,
                         CONF_HEATER_MODEL: user_input[CONF_HEATER_MODEL],
-                        CONF_HEATER_POWER: user_input[CONF_HEATER_POWER],
+                        CONF_HEATER_POWER: power,
                         CONF_USERNAME: new_username,
                     }
                     # Keep existing password unless user explicitly set a new one.
@@ -329,6 +376,11 @@ class HarviaSaunaConfigFlow(ConfigFlow, domain=DOMAIN):
         current_model = entry.data.get(CONF_HEATER_MODEL, "other")
         current_power = entry.data.get(CONF_HEATER_POWER, "10.8")
         current_username = entry.data.get(CONF_USERNAME, "")
+        if CONF_HEATER_POWER in errors:
+            # A typo in the power must not reset the other fields
+            current_model = user_input[CONF_HEATER_MODEL]
+            current_power = user_input[CONF_HEATER_POWER]
+            current_username = user_input.get(CONF_USERNAME, current_username)
 
         schema = vol.Schema(
             {
@@ -342,7 +394,7 @@ class HarviaSaunaConfigFlow(ConfigFlow, domain=DOMAIN):
                 ): vol.In(HEATER_MODELS),
                 vol.Required(
                     CONF_HEATER_POWER, default=current_power
-                ): vol.In(HEATER_POWER_OPTIONS),
+                ): HEATER_POWER_SELECTOR,
             }
         )
 

@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Model kamen",
           "heater_power": "Výkon kamen (kW)"
+        },
+        "data_description": {
+          "heater_power": "Vyberte hodnotu nebo zadejte vlastní v kW, např. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Výkon kamen (kW)",
           "password": "Nové heslo (ponechte prázdné pokud se nemění)",
           "username": "E-mail"
+        },
+        "data_description": {
+          "heater_power": "Vyberte hodnotu nebo zadejte vlastní v kW, např. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Neplatné přihlašovací údaje. Ověřte přihlášení v aplikaci MyHarvia.",
       "cannot_connect": "Nelze se připojit ke cloudu MyHarvia. Zkuste to později.",
       "unknown": "Došlo k neočekávané chybě.",
-      "password_required": "Heslo je vyžadováno při změně uživatelského jména."
+      "password_required": "Heslo je vyžadováno při změně uživatelského jména.",
+      "invalid_power": "Zadejte výkon topidla v kW, mezi 1 a 50."
     },
     "abort": {
       "already_configured": "Tento účet je již nakonfigurován.",

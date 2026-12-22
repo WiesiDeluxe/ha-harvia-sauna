@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "加热器型号",
           "heater_power": "加热器功率 (kW)"
+        },
+        "data_description": {
+          "heater_power": "选择一个值，或以 kW 为单位输入自定义值，例如 7.5。"
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "加热器功率 (kW)",
           "password": "新密码（未更改请留空）",
           "username": "电子邮件"
+        },
+        "data_description": {
+          "heater_power": "选择一个值，或以 kW 为单位输入自定义值，例如 7.5。"
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "凭据无效。请检查您的 MyHarvia 应用登录信息。",
       "cannot_connect": "无法连接到 MyHarvia 云。请稍后重试。",
       "unknown": "发生意外错误。",
-      "password_required": "更改用户名时需要密码。"
+      "password_required": "更改用户名时需要密码。",
+      "invalid_power": "请输入加热器功率（kW），范围为 1 到 50。"
     },
     "abort": {
       "already_configured": "此帐户已配置。",

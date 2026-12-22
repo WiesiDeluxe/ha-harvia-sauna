@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Ofenmodell",
           "heater_power": "Ofenleistung (kW)"
+        },
+        "data_description": {
+          "heater_power": "Wert auswählen oder eigenen Wert in kW eingeben, z. B. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "password": "Neues Passwort (optional)",
           "heater_model": "Ofenmodell",
           "heater_power": "Ofenleistung (kW)"
+        },
+        "data_description": {
+          "heater_power": "Wert auswählen oder eigenen Wert in kW eingeben, z. B. 7,5."
         }
       }
     },
@@ -41,6 +47,7 @@
       "invalid_auth": "Ungültige Zugangsdaten. Bitte überprüfe deinen MyHarvia-App Login.",
       "cannot_connect": "Verbindung zur MyHarvia-Cloud nicht möglich. Bitte versuche es später erneut.",
       "password_required": "Beim Ändern der E-Mail muss ein neues Passwort eingegeben werden.",
+      "invalid_power": "Bitte die Ofenleistung in kW eingeben, zwischen 1 und 50.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten."
     },
     "abort": {

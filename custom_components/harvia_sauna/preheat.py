@@ -18,6 +18,9 @@ Robustness:
 - on definitive failure: fire EVENT_PREHEAT_FAILED and create a
   persistent_notification
 - persisted across restarts and re-armed on setup
+- a start that becomes due through a change in the "Next session" field
+  waits PREHEAT_FIELD_SETTLE_SEC after the last change there: the field is
+  filled in two steps, and the first value may be one nobody chose
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ from .const import (
     DOMAIN,
     EVENT_PREHEAT_FAILED,
     EVENT_PREHEAT_STARTED,
+    PREHEAT_FIELD_SETTLE_SEC,
     PREHEAT_RECOMPUTE_INTERVAL_MIN,
     PREHEAT_START_MAX_RETRIES,
     PREHEAT_START_VERIFY_DELAY_SEC,
@@ -67,6 +71,8 @@ class PreheatScheduler:
         self._schedule: dict[str, Any] | None = None
         # Past value entered in the datetime entity: shown, never planned
         self.draft: dt.datetime | None = None
+        # No start before this moment: set by a change in the datetime entity
+        self._hold_until: dt.datetime | None = None
         self._planned_start: dt.datetime | None = None
         self._unsub_interval: Any = None
         self._unsub_start: Any = None
@@ -116,9 +122,18 @@ class PreheatScheduler:
             else None,
             "device_id": data.get("device_id"),
         }
+        # A waiting time that was running at the restart still counts
+        try:
+            self._hold_until = dt_util.parse_datetime(data.get("hold_until") or "")
+        except (ValueError, TypeError):
+            self._hold_until = None
         _LOGGER.info("Preheat: re-armed schedule for %s", ready_at.isoformat())
         self._arm_interval()
         self._recompute()
+        # The entities were set up before this ran and show "nothing planned".
+        # Left like that until the next poll, a date picked into the empty
+        # looking field would replace the plan with midnight.
+        self._coordinator.async_update_listeners()
 
     async def _async_persist(self) -> None:
         if self._schedule is None:
@@ -129,6 +144,9 @@ class PreheatScheduler:
                 "ready_at": self._schedule["ready_at"].isoformat(),
                 "target_temp": self._schedule["target_temp"],
                 "device_id": self._schedule["device_id"],
+                "hold_until": self._hold_until.isoformat()
+                if self._hold_until
+                else None,
             }
         )
 
@@ -139,8 +157,14 @@ class PreheatScheduler:
         ready_at: dt.datetime,
         target_temp: float | None,
         device_id: str | None = None,
+        settle: bool = False,
     ) -> None:
-        """Set (or replace) the preheat schedule."""
+        """Set (or replace) the preheat schedule.
+
+        settle=True is for values that come from the datetime entity: a start
+        that is due at once then waits PREHEAT_FIELD_SETTLE_SEC, so the value
+        can still be corrected. A start that is due later is not affected.
+        """
         if device_id is None:
             device_id = self._default_device_id()
         if ready_at.tzinfo is None:
@@ -155,6 +179,11 @@ class PreheatScheduler:
             "device_id": device_id,
         }
         self.draft = None
+        self._hold_until = (
+            dt_util.utcnow() + dt.timedelta(seconds=PREHEAT_FIELD_SETTLE_SEC)
+            if settle
+            else None
+        )
         self._started = False
         self._retries = 0
         await self._async_persist()
@@ -171,6 +200,7 @@ class PreheatScheduler:
     async def async_cancel(self, draft: dt.datetime | None = None) -> None:
         """Cancel the active schedule."""
         self.draft = draft
+        self._hold_until = None
         self._clear_timers()
         self._schedule = None
         self._planned_start = None
@@ -267,6 +297,13 @@ class PreheatScheduler:
             self._unsub_start = None
         if start_at <= threshold:
             when = max(start_at, now)
+            if self._hold_until is not None and when < self._hold_until:
+                when = self._hold_until
+                _LOGGER.info(
+                    "Preheat: start is due, held until %s after a change in "
+                    "Next session",
+                    when.isoformat(),
+                )
             self._unsub_start = async_track_point_in_time(
                 self._hass, self._handle_start, when
             )

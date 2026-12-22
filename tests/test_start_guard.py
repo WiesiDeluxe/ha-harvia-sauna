@@ -6,13 +6,15 @@ Harvia cloud does not check, so the integration has to. Every way to start
 goes through coordinator.async_request_state_change, where the check sits.
 """
 import datetime as dt
+import logging
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
@@ -141,7 +143,7 @@ async def test_start_is_refused(
 ) -> None:
     """Every way to start is refused, names the reason and writes nothing."""
     _, api, coordinator = await _prepare(hass, provider, state)
-    with pytest.raises(HomeAssistantError, match=reason):
+    with pytest.raises(ServiceValidationError, match=reason):
         await start(hass)
     await hass.async_block_till_done()
     assert api.writes == []
@@ -254,6 +256,29 @@ async def test_refused_set_session_changes_nothing(hass: HomeAssistant) -> None:
         await _set_session_start(hass)
     assert api.writes == []
     assert coordinator.data.devices[DEVICE_ID].target_temp == before
+
+
+async def test_refusal_over_rest_is_a_400_and_no_error_in_the_log(
+    hass: HomeAssistant, hass_client, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A state the user fixes at the panel is no server error (issue #22).
+
+    The refusal used to answer a REST call with HTTP 500 and an ERROR line
+    from homeassistant.components.api.
+    """
+    await _prepare(hass, API_PROVIDER_HARVIAIO, {"remoteAllowed": 0})
+    assert await async_setup_component(hass, "api", {})
+    client = await hass_client()
+    caplog.clear()
+    response = await client.post(
+        "/api/services/switch/turn_on",
+        json={"entity_id": _entity(hass, "switch", "power")},
+    )
+    assert response.status == 400
+    body = await response.json()
+    assert "The sauna was not started" in body["message"]
+    assert "does not allow a remote start" in body["message"]
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
 async def test_fenix_default_remote_value_is_not_a_report(hass: HomeAssistant) -> None:

@@ -17,7 +17,11 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import (
     async_call_later,
@@ -1082,7 +1086,11 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         reason = self.start_blocked_reason(device_id)
         if reason is None:
             return
-        raise HomeAssistantError(
+        # A state the user corrects at the panel, not a fault: Home Assistant
+        # answers a ServiceValidationError over REST with 400 and does not
+        # log it as an error there. It is a HomeAssistantError, so whatever
+        # catches the refusal keeps working.
+        raise ServiceValidationError(
             f"The sauna was not started: {reason}. Nothing was changed. "
             "This check can be switched off in the integration's options."
         )

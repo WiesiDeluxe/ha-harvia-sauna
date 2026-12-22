@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Modèle du poêle",
           "heater_power": "Puissance du poêle (kW)"
+        },
+        "data_description": {
+          "heater_power": "Choisissez une valeur ou saisissez la vôtre en kW, par ex. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Puissance du poêle (kW)",
           "password": "Nouveau mot de passe (laisser vide si inchangé)",
           "username": "E-mail"
+        },
+        "data_description": {
+          "heater_power": "Choisissez une valeur ou saisissez la vôtre en kW, par ex. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Identifiants invalides. Vérifiez vos données de connexion MyHarvia.",
       "cannot_connect": "Connexion au cloud MyHarvia impossible. Veuillez réessayer plus tard.",
       "unknown": "Une erreur inattendue s'est produite.",
-      "password_required": "Le mot de passe est requis lors du changement de nom d'utilisateur."
+      "password_required": "Le mot de passe est requis lors du changement de nom d'utilisateur.",
+      "invalid_power": "Saisissez la puissance du poêle en kW, entre 1 et 50."
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré.",

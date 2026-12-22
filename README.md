@@ -51,7 +51,7 @@ The integration is in the HACS default list — no custom repository needed.
    - **myHarvia (Xenio controller)** — for Xenio WiFi panels (CX110 / CX170 / CX001WIFI)
    - **myHarvia 2 - harvia.io (Fenix controller)** — for Fenix panels (FX001XW / FX002XW)
 3. Enter your credentials (same email/password as in the app)
-4. Select heater model and power rating (auto-detection attempted)
+4. Select heater model and power rating (auto-detection attempted for the model). If your rating is not in the list, type it in, e.g. `7.5` (since 2.11.0)
 
 To change model/power later: **⋮** → **Reconfigure**
 

@@ -16,6 +16,9 @@
         "data": {
           "heater_model": "Aggregatmodell",
           "heater_power": "Aggregateffekt (kW)"
+        },
+        "data_description": {
+          "heater_power": "Välj ett värde eller ange ett eget i kW, t.ex. 7,5."
         }
       },
       "reauth_confirm": {
@@ -34,6 +37,9 @@
           "heater_power": "Aggregatseffekt (kW)",
           "password": "Nytt lösenord (lämna tomt om oförändrat)",
           "username": "E-post"
+        },
+        "data_description": {
+          "heater_power": "Välj ett värde eller ange ett eget i kW, t.ex. 7,5."
         }
       }
     },
@@ -41,7 +47,8 @@
       "invalid_auth": "Ogiltiga inloggningsuppgifter. Kontrollera din MyHarvia-appinloggning.",
       "cannot_connect": "Kan inte ansluta till MyHarvia-molnet. Försök igen senare.",
       "unknown": "Ett oväntat fel inträffade.",
-      "password_required": "Lösenord krävs vid byte av användarnamn."
+      "password_required": "Lösenord krävs vid byte av användarnamn.",
+      "invalid_power": "Ange aggregatets effekt i kW, mellan 1 och 50."
     },
     "abort": {
       "already_configured": "Detta konto är redan konfigurerat.",
