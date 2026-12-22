@@ -1,3 +1,8 @@
 pytest-homeassistant-custom-component
 # Runtime dependency of the websocket modules, so their teardown can be tested
 websockets>=12.0
+# home-assistant-bluetooth asks for habluetooth>=4.0 without an upper bound.
+# habluetooth 10 dropped util.recover_adapter, which the bluetooth fixture of
+# pytest-homeassistant-custom-component patches, so every test failed at
+# setup. Home Assistant itself pins a 7.x release.
+habluetooth<10
