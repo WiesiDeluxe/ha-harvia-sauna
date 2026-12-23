@@ -75,6 +75,7 @@ class PreheatScheduler:
         # restart empties it.
         self.draft: dt.datetime | None = None
         self._draft_target: float | None = None
+        self._draft_device: str | None = None
         # No start before this moment: set by a change in the datetime entity
         self._hold_until: dt.datetime | None = None
         self._planned_start: dt.datetime | None = None
@@ -206,6 +207,7 @@ class PreheatScheduler:
         self.draft = draft
         self._hold_until = None
         self._draft_target = None
+        self._draft_device = None
         self._clear_timers()
         self._schedule = None
         self._planned_start = None
@@ -215,16 +217,19 @@ class PreheatScheduler:
         _LOGGER.info("Preheat: schedule cancelled")
 
     async def async_disarm(self) -> None:
-        """Drop the plan but keep its time and temperature for async_arm."""
+        """Drop the plan but keep it for async_arm: time, temperature, heater."""
         if self._schedule is None:
             return
         schedule = self._schedule
         await self.async_cancel(draft=schedule["ready_at"])
         self._draft_target = schedule["target_temp"]
+        self._draft_device = schedule["device_id"]
 
     async def async_arm(self, device_id: str) -> None:
         """Plan the time shown in the datetime entity, also exactly midnight.
 
+        A plan that was switched off stays with its heater, whichever switch
+        turns it on: all heaters of an account share one plan.
         Without settle: the switch is a decision, not a field being filled in.
         """
         if self._schedule is not None:
@@ -234,7 +239,9 @@ class PreheatScheduler:
                 "Next session has no time in the future. Set a new time there "
                 "first. Nothing was changed."
             )
-        await self.async_set_schedule(self.draft, self._draft_target, device_id)
+        await self.async_set_schedule(
+            self.draft, self._draft_target, self._draft_device or device_id
+        )
 
     def async_teardown(self) -> None:
         """Remove timers (called on unload)."""
