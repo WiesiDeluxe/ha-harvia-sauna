@@ -1031,6 +1031,9 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             self._apply_schedule_write_locally(device_id, payload["timedStart"])
         if _is_start(payload):
             self._schedule_start_verify()
+        preheat = getattr(self, "preheat", None)
+        if preheat is not None and "active" in payload and not payload["active"]:
+            preheat.async_heater_switched_off(device_id)
 
     def start_blocked_reason(self, device_id: str) -> str | None:
         """Say why a start would be unsafe, or None if nothing speaks against it.
