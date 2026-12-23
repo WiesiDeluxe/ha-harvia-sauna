@@ -3,6 +3,7 @@ import datetime as dt
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -70,6 +71,21 @@ async def test_set_the_time_field_by_field_then_arm(
     assert not any("active" in p for _, p in api.writes)
 
 
+@pytest.mark.parametrize("missing", ["onTime", "targetTemp"])
+async def test_unknown_settings_are_refused_with_a_message(
+    hass: HomeAssistant, missing: str
+) -> None:
+    """No stored schedule, and the cloud reports null for the setting."""
+    _, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    coordinator = next(iter(hass.data[DOMAIN].values()))
+    api.state_overrides[missing] = None
+    await coordinator.async_refresh()
+    api.writes.clear()
+    with pytest.raises(HomeAssistantError, match="not reported its settings"):
+        await _set(hass, dt_util.utcnow() + dt.timedelta(days=1))
+    assert api.writes == []
+
+
 async def test_fenix_has_no_such_field(hass: HomeAssistant) -> None:
     await _setup(hass, API_PROVIDER_HARVIAIO)
     assert _entity(hass, "datetime") is None
@@ -92,6 +108,32 @@ async def test_the_replaced_schedule_does_not_come_back(hass: HomeAssistant) -> 
     device._timed_start_hold_until = 0
     _apply_state_data(device, {"timedStart": old})
     assert device.timed_start == old, "only held for a moment"
+
+
+async def test_the_hold_only_covers_what_the_last_writes_replaced(
+    hass: HomeAssistant,
+) -> None:
+    await _setup(hass, API_PROVIDER_MYHARVIA)
+    device = next(iter(hass.data[DOMAIN].values())).data.devices[DEVICE_ID]
+    day = dt_util.utcnow().replace(second=0, microsecond=0) + dt.timedelta(days=1)
+    first, second, app = (
+        encode_timed_start(False, day + dt.timedelta(days=d), 90, 72) for d in range(3)
+    )
+    device.timed_start = first
+    await _set(hass, day + dt.timedelta(days=1))
+    await _set(hass, day)  # back to the first one, inside the hold
+    assert device.timed_start == first
+    for sent in (app, first):  # changed in the app, and changed back
+        _apply_state_data(device, {"timedStart": sent})
+        assert device.timed_start == sent
+
+    device._timed_start_hold_until = 0
+    device.timed_start = first
+    await _set(hass, day + dt.timedelta(days=2))  # a new hold, replaces the first
+    _apply_state_data(device, {"timedStart": first})
+    assert device.timed_start == app
+    _apply_state_data(device, {"timedStart": second})
+    assert device.timed_start == second, "replaced in an earlier hold"
 
 
 async def test_a_disarm_the_heater_did_not_take_shows_when_the_hold_ends(

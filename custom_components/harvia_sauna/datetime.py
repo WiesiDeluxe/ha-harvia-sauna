@@ -136,13 +136,12 @@ class HarviaDeviceScheduleDateTime(HarviaBaseEntity, DateTimeEntity):
         device = self._get_device_data()
         stored = (decode_timed_start(device.timed_start) if device else None) or {}
         target = stored.get("target_temp") or (device.target_temp if device else None)
-        if device is None or target is None:
+        duration = stored.get("duration_min") or (device.on_time if device else None)
+        if target is None or duration is None:
             raise HomeAssistantError(
                 "The heater has not reported its settings yet. Nothing was changed."
             )
-        b64 = encode_timed_start(
-            False, value, stored.get("duration_min") or device.on_time, target
-        )
+        b64 = encode_timed_start(False, value, duration, target)
         await self.coordinator.async_request_state_change(
             self._device_id, {"timedStart": b64}
         )
