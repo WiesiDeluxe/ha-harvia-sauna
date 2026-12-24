@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from functools import partial
 import json
 import logging
 import re
@@ -11,6 +12,7 @@ from urllib.parse import quote
 import time
 
 import botocore.exceptions
+from botocore.config import Config as BotoConfig
 import jwt
 from pycognito import Cognito
 
@@ -19,6 +21,17 @@ from aiohttp import ClientTimeout
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 HTTP_TIMEOUT = ClientTimeout(total=30)
+
+# The login goes through boto3, not through Home Assistant's HTTP client.
+# boto3 tries the addresses of the login server one after the other and at its
+# defaults waits 60 s for each to connect. On a network that hands out IPv6
+# addresses it cannot reach, the working IPv4 address came last and the setup
+# dialog spun for three and a half minutes without a message (issue #30).
+# With 10 s per address the same login is through in about 30 s. The time the
+# server gets to answer is left at the default: nobody has reported a problem
+# there, and a slow login is better than a failed one.
+COGNITO_CONNECT_TIMEOUT_SEC = 10
+COGNITO_MAX_ATTEMPTS = 2
 
 from .api_base import HarviaApiClientBase
 from .const import TOKEN_RENEW_MARGIN_SEC
@@ -450,10 +463,15 @@ class HarviaApiClient(HarviaApiClientBase):
         client_id = endpoints["users"]["clientId"]
 
         self._cognito = await self._hass.async_add_executor_job(
-            Cognito,
-            user_pool_id,
-            client_id,
-            None,  # user_pool_region is keyword arg
+            partial(
+                Cognito,
+                user_pool_id,
+                client_id,
+                botocore_config=BotoConfig(
+                    connect_timeout=COGNITO_CONNECT_TIMEOUT_SEC,
+                    retries={"total_max_attempts": COGNITO_MAX_ATTEMPTS},
+                ),
+            )
         )
         # Set attributes that couldn't be passed as kwargs in positional call
         self._cognito.username = self._username
