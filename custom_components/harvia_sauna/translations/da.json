@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Enhedsplan aktiv"
+      },
+      "next_session": {
+        "name": "Næste session aktiv"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Næste session"
+      },
+      "scheduled_start": {
+        "name": "Enhedsplan"
       }
     },
     "select": {

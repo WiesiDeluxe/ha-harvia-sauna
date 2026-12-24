@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Apparaatschema actief"
+      },
+      "next_session": {
+        "name": "Volgende sessie actief"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Volgende sessie"
+      },
+      "scheduled_start": {
+        "name": "Apparaatschema"
       }
     },
     "select": {

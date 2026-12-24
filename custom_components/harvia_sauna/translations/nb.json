@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Enhetsplan aktiv"
+      },
+      "next_session": {
+        "name": "Neste økt aktiv"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Neste økt"
+      },
+      "scheduled_start": {
+        "name": "Enhetsplan"
       }
     },
     "select": {

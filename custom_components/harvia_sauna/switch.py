@@ -122,6 +122,7 @@ async def async_setup_entry(
             )
         # v2.7.0: integration-level Ambilight enable switch (local, no API)
         entities.append(HarviaAmbilightSwitch(coordinator, device_id))
+        entities.append(HarviaNextSessionSwitch(coordinator, device_id))
         # v2.9.0: device-held schedule arm switch (Xenio timedStart byte 0)
         if provider == API_PROVIDER_MYHARVIA:
             entities.append(HarviaScheduleSwitch(coordinator, device_id))
@@ -245,6 +246,36 @@ class HarviaAmbilightSwitch(HarviaBaseEntity, SwitchEntity, RestoreEntity):
         self.async_write_ha_state()
 
 
+class HarviaNextSessionSwitch(HarviaBaseEntity, SwitchEntity):
+    """Turn the smart preheat plan off and on again, keeping its time.
+
+    Setting a time in Next session arms it directly, as before.
+    """
+
+    _attr_translation_key = "next_session"
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(
+        self, coordinator: HarviaSaunaCoordinator, device_id: str
+    ) -> None:
+        """Initialize the next session switch."""
+        super().__init__(coordinator, device_id, "next_session")
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return True while a start is planned."""
+        scheduler = getattr(self.coordinator, "preheat", None)
+        return None if scheduler is None else scheduler.ready_at is not None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Plan the time shown in Next session."""
+        await self.coordinator.preheat.async_arm(self._device_id)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Drop the planned start. A running heater is left alone."""
+        await self.coordinator.preheat.async_disarm()
+
+
 class HarviaScheduleSwitch(HarviaBaseEntity, SwitchEntity):
     """Arm/disarm the heater's one-shot schedule without touching the plan.
 
@@ -295,16 +326,14 @@ class HarviaScheduleSwitch(HarviaBaseEntity, SwitchEntity):
         device = self._get_device_data()
         if device and not decode_timed_start(device.timed_start):
             raise HomeAssistantError(
-                "No schedule is stored in the heater. Create one with the "
-                "harvia_sauna.set_schedule action first. Nothing was changed. "
-                "A time set in Next session is separate and needs no switch."
+                "No schedule is stored in the heater. Set the time in Device "
+                "schedule first. Nothing was changed. Next session is separate."
             )
         if device and schedule_state(device)[1]["expired"]:
             raise HomeAssistantError(
                 "The ready time of the schedule stored in the heater has "
-                "passed. Set a new one with the harvia_sauna.set_schedule "
-                "action. Nothing was changed. A time set in Next session is "
-                "separate and needs no switch."
+                "passed. Set a new time in Device schedule first. Nothing was "
+                "changed. Next session is separate."
             )
         await self._write_enabled(True)
 

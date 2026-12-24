@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Расписание устройства включено"
+      },
+      "next_session": {
+        "name": "Следующий сеанс включён"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Следующий сеанс"
+      },
+      "scheduled_start": {
+        "name": "Расписание устройства"
       }
     },
     "select": {

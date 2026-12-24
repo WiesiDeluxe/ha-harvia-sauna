@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Geräte-Zeitplan aktiv"
+      },
+      "next_session": {
+        "name": "Nächster Saunagang aktiv"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Nächster Saunagang"
+      },
+      "scheduled_start": {
+        "name": "Geräte-Zeitplan"
       }
     },
     "select": {

@@ -30,6 +30,7 @@ import logging
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_time,
@@ -69,8 +70,12 @@ class PreheatScheduler:
         # Active schedule: {"ready_at": datetime, "target_temp": float,
         #                   "device_id": str}
         self._schedule: dict[str, Any] | None = None
-        # Past value entered in the datetime entity: shown, never planned
+        # Time shown in the datetime entity but not planned: entered in the
+        # past, a date without a time, or switched off. Not persisted, so a
+        # restart empties it.
         self.draft: dt.datetime | None = None
+        self._draft_target: float | None = None
+        self._draft_device: str | None = None
         # No start before this moment: set by a change in the datetime entity
         self._hold_until: dt.datetime | None = None
         self._planned_start: dt.datetime | None = None
@@ -201,6 +206,8 @@ class PreheatScheduler:
         """Cancel the active schedule."""
         self.draft = draft
         self._hold_until = None
+        self._draft_target = None
+        self._draft_device = None
         self._clear_timers()
         self._schedule = None
         self._planned_start = None
@@ -208,6 +215,33 @@ class PreheatScheduler:
         await self._store.async_remove()
         self._coordinator.async_update_listeners()
         _LOGGER.info("Preheat: schedule cancelled")
+
+    async def async_disarm(self) -> None:
+        """Drop the plan but keep it for async_arm: time, temperature, heater."""
+        if self._schedule is None:
+            return
+        schedule = self._schedule
+        await self.async_cancel(draft=schedule["ready_at"])
+        self._draft_target = schedule["target_temp"]
+        self._draft_device = schedule["device_id"]
+
+    async def async_arm(self, device_id: str) -> None:
+        """Plan the time shown in the datetime entity, also exactly midnight.
+
+        A plan that was switched off stays with its heater, whichever switch
+        turns it on: all heaters of an account share one plan.
+        Without settle: the switch is a decision, not a field being filled in.
+        """
+        if self._schedule is not None:
+            return
+        if self.draft is None or self.draft <= dt_util.utcnow():
+            raise HomeAssistantError(
+                "Next session has no time in the future. Set a new time there "
+                "first. Nothing was changed."
+            )
+        await self.async_set_schedule(
+            self.draft, self._draft_target, self._draft_device or device_id
+        )
 
     def async_teardown(self) -> None:
         """Remove timers (called on unload)."""

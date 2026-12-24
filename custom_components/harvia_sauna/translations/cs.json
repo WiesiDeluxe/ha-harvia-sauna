@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Plán zařízení aktivní"
+      },
+      "next_session": {
+        "name": "Příští návštěva aktivní"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Příští návštěva"
+      },
+      "scheduled_start": {
+        "name": "Plán zařízení"
       }
     },
     "select": {

@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Programmation de l'appareil activée"
+      },
+      "next_session": {
+        "name": "Prochaine séance activée"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Prochaine séance"
+      },
+      "scheduled_start": {
+        "name": "Programmation de l'appareil"
       }
     },
     "select": {

@@ -92,6 +92,9 @@
       },
       "scheduled_start": {
         "name": "Enhetsschema aktivt"
+      },
+      "next_session": {
+        "name": "Nästa pass aktivt"
       }
     },
     "sensor": {
@@ -244,6 +247,9 @@
     "datetime": {
       "next_session": {
         "name": "Nästa pass"
+      },
+      "scheduled_start": {
+        "name": "Enhetsschema"
       }
     },
     "select": {
