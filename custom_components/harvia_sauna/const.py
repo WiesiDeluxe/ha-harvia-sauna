@@ -37,6 +37,11 @@ STATE_RECHECK_DELAY = 60  # s telemetry may report heating while the state says 
 SCHEDULE_WRITE_HOLD = 30  # s a schedule replaced by our own write is ignored
 TOKEN_RENEW_MARGIN_SEC = 120      # renew tokens this long before they expire
 SCAN_INTERVAL_FALLBACK = 300  # 5 Minuten Fallback-Polling falls WebSocket ausfällt
+# Xenio sends telemetry roughly every 60 s while heating and every 14-15 min
+# while idle. The cloud poll keeps returning cached state after a power cut,
+# so offline detection compares the age of the last new telemetry frame.
+XENIO_TELEMETRY_STALE_ACTIVE = 600   # 10 minutes while heating
+XENIO_TELEMETRY_STALE_IDLE = 2400    # 40 minutes while idle
 
 # Session tracking
 SESSION_MIN_DURATION_SEC = 300  # 5 Minuten Mindestdauer damit ein An/Aus als Session zählt
