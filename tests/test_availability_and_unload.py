@@ -851,3 +851,185 @@ async def test_fenix_startup_does_not_seed_device_frame_ts(
     assert device.cloud_connected is None
     assert device._device_frame_ts is None
     assert not coordinator.is_device_offline(device.device_id)
+
+
+async def test_xenio_online_false_push_and_poll_marks_unavailable_and_recovers(
+    hass: HomeAssistant,
+) -> None:
+    """Xenio boolean `online` flag drives cloud_connected offline and recovery."""
+    import json
+    import time
+
+    from homeassistant.const import STATE_UNAVAILABLE
+
+    from custom_components.harvia_sauna.coordinator import DEVICE_STALE_TIMEOUT
+
+    entry, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+
+    ts_ms = int(time.time() * 1000)
+    api.state_overrides.update({"active": 1, "online": True})
+    api.telemetry_overrides.update(
+        {"temperature": 105, "heatOn": 1, "timestamp": str(ts_ms)}
+    )
+    await _xenio_poll(hass, coordinator)
+    assert device.cloud_connected is True
+    assert not coordinator.is_device_offline(device.device_id)
+    assert hass.states.get("climate.sauna_thermostat").state != STATE_UNAVAILABLE
+
+    # Push a fresh telemetry frame so _device_frame_ts is set
+    await coordinator._async_handle_ws_update(
+        {
+            "onDataUpdates": {
+                "item": {
+                    "deviceId": device.device_id,
+                    "timestamp": str(ts_ms + 60_000),
+                    "data": json.dumps({"temperature": 105, "heatOn": 1}),
+                }
+            }
+        }
+    )
+    await hass.async_block_till_done()
+
+    # Cloud pushes {"online": false} (measured ~7.5 min after last Xenio frame)
+    await coordinator._async_handle_ws_update(
+        {
+            "onStateUpdated": {
+                "reported": json.dumps(
+                    {
+                        "online": False,
+                        "timestamp": 1798231483774,
+                        "deviceId": device.device_id,
+                    }
+                )
+            }
+        }
+    )
+    await hass.async_block_till_done()
+    assert device.cloud_connected is False
+    # Recent frame within DEVICE_STALE_TIMEOUT still outweighs disconnect
+    device._device_frame_ts = time.monotonic() - (DEVICE_STALE_TIMEOUT - 150)
+    await _xenio_poll(hass, coordinator)
+    assert not coordinator.is_device_offline(device.device_id)
+
+    # Once frame ages past DEVICE_STALE_TIMEOUT, polled online=False marks unavailable
+    api.state_overrides["online"] = False
+    device._device_frame_ts = time.monotonic() - (DEVICE_STALE_TIMEOUT + 1)
+    await _xenio_poll(hass, coordinator)
+    assert coordinator.is_device_offline(device.device_id)
+    assert hass.states.get("climate.sauna_thermostat").state == STATE_UNAVAILABLE
+
+    # Cloud pushes {"online": true} on reconnect -> immediate recovery
+    await coordinator._async_handle_ws_update(
+        {
+            "onStateUpdated": {
+                "reported": json.dumps(
+                    {
+                        "online": True,
+                        "statusCodes": 196908,
+                        "msgId": 0,
+                        "deviceId": device.device_id,
+                    }
+                )
+            }
+        }
+    )
+    await hass.async_block_till_done()
+    assert device.cloud_connected is True
+    assert not coordinator.is_device_offline(device.device_id)
+    assert hass.states.get("climate.sauna_thermostat").state != STATE_UNAVAILABLE
+
+
+async def test_xenio_startup_with_online_false_is_immediately_unavailable(
+    hass: HomeAssistant,
+) -> None:
+    """A Xenio reporting online=False at startup must immediately be unavailable."""
+    from homeassistant.const import STATE_UNAVAILABLE
+
+    api = FakeApi(API_PROVIDER_MYHARVIA)
+    api.state_overrides.update({"active": 1, "online": False})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_USERNAME: "user@example.com",
+            CONF_PASSWORD: "secret",
+            CONF_API_PROVIDER: API_PROVIDER_MYHARVIA,
+            CONF_HEATER_MODEL: "other",
+            CONF_HEATER_POWER: "10.8",
+        },
+        options={},
+        unique_id="user@example.com",
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.harvia_sauna.create_api_client", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+    assert device.cloud_connected is False
+    assert coordinator.is_device_offline(device.device_id)
+    assert hass.states.get("climate.sauna_thermostat").state == STATE_UNAVAILABLE
+
+
+async def test_xenio_online_true_stays_available_without_timestamp_false_positive(
+    hass: HomeAssistant,
+) -> None:
+    """When cloud reports online=True, silent telemetry (e.g. timedStart) stays available."""
+    import time
+
+    from homeassistant.const import STATE_UNAVAILABLE
+
+    entry, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+
+    ts_ms = int(time.time() * 1000)
+    api.state_overrides.update({"active": 1, "online": True})
+    api.telemetry_overrides.update(
+        {"temperature": 25, "heatOn": 0, "timestamp": str(ts_ms)}
+    )
+    await _xenio_poll(hass, coordinator)
+
+    # 20 min old frame (> XENIO_TELEMETRY_STALE_ACTIVE) stays available while online=True
+    device._device_frame_ts = time.monotonic() - 1200
+    await _xenio_poll(hass, coordinator)
+    assert device.cloud_connected is True
+    assert not coordinator.is_device_offline(device.device_id)
+    assert hass.states.get("climate.sauna_thermostat").state != STATE_UNAVAILABLE
+
+
+async def test_xenio_online_false_ws_push_does_not_accumulate_phantom_energy(
+    hass: HomeAssistant,
+) -> None:
+    """A WebSocket {"online": false} push clears _energy_ts without adding phantom kWh."""
+    import json
+    import time
+
+    entry, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+
+    ts_ms = int(time.time() * 1000)
+    api.state_overrides.update({"active": 1, "statusCodes": 131340, "online": True})
+    api.telemetry_overrides.update(
+        {"temperature": 105, "heatOn": 1, "timestamp": str(ts_ms)}
+    )
+    await _xenio_poll(hass, coordinator)
+
+    device._energy_ts = time.monotonic() - 1800
+    before_kwh = device.energy_kwh
+    await coordinator._async_handle_ws_update(
+        {
+            "onStateUpdated": {
+                "reported": json.dumps(
+                    {"online": False, "deviceId": device.device_id}
+                )
+            }
+        }
+    )
+    await hass.async_block_till_done()
+    assert device.cloud_connected is False
+    assert device.energy_kwh == before_kwh
+    assert device._energy_ts is None

@@ -301,8 +301,9 @@ class HarviaDeviceData:
     _energy_ts: float | None = None  # monotonic time of the last energy step
     _energy_power_w: int = 0  # estimated draw since _energy_ts
     _last_update: float = 0.0  # monotonic timestamp of last data received
-    # Fenix: connectionState.connected as the cloud reports it, None = not
-    # said (Xenio). See HarviaSaunaCoordinator.is_device_offline.
+    # Fenix: connectionState.connected (`cloudConnected`); Xenio: boolean `online`
+    # in getDeviceState / onStateUpdated; None = not reported.
+    # See HarviaSaunaCoordinator.is_device_offline.
     cloud_connected: bool | None = None
     _device_frame_ts: float | None = None  # monotonic time a new frame was last seen
 
@@ -723,6 +724,11 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                 if device_id in raw_tele:
                     self._record_raw("last_telemetry", device_id, raw_tele[device_id], "poll")
 
+                if seq_before is None or device_data._state_seq == seq_before:
+                    polled_connected = _extract_cloud_connected(state)
+                    if polled_connected is not None:
+                        device_data.cloud_connected = polled_connected
+
                 if _is_newer_telemetry(
                     telemetry.get("timestamp"), device_data.timestamp
                 ):
@@ -731,9 +737,10 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                 elif (
                     device_data._device_frame_ts is None
                     and self._is_xenio
+                    and device_data.cloud_connected is None
                     and telemetry.get("timestamp") is not None
                 ):
-                    # First poll for Xenio (cloud_connected is always None):
+                    # First poll for Xenio when `online` is not reported:
                     # seed frame age from the cloud timestamp so a device that
                     # was already offline before startup is flagged at once.
                     ts_epoch = _parse_telemetry_timestamp(telemetry.get("timestamp"))
@@ -1273,11 +1280,12 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
 
         The 5-minute poll reads the state the cloud has stored and succeeds
         also while the heater is offline, so a silent device never turned
-        stale (#16). For Fenix, connectionState.connected is the cloud's own
-        view (outweighed by a recent device frame). For Xenio, which does not
-        report connectionState, offline is inferred when no newer telemetry
-        timestamp has arrived within XENIO_TELEMETRY_STALE_ACTIVE (while
-        heating) or XENIO_TELEMETRY_STALE_IDLE (while idle).
+        stale (#16). For Fenix (`connectionState.connected`) and Xenio
+        (`online`), cloud_connected is the cloud's own view (outweighed by a
+        recent device frame). When a Xenio does not report a boolean `online`
+        flag (cloud_connected is None), offline is inferred when no newer
+        telemetry timestamp has arrived within XENIO_TELEMETRY_STALE_ACTIVE
+        (while active) or XENIO_TELEMETRY_STALE_IDLE (while idle).
         """
         if not self.data or device_id not in self.data.devices:
             return False
@@ -1466,6 +1474,15 @@ def _accumulate_energy(device: HarviaDeviceData, now: float | None = None) -> No
     device._energy_ts = now
 
 
+def _extract_cloud_connected(data: dict[str, Any]) -> bool | None:
+    """Extract boolean cloud connectivity from Fenix (`cloudConnected`) or Xenio (`online`)."""
+    if isinstance(data.get("cloudConnected"), bool):
+        return data["cloudConnected"]
+    if isinstance(data.get("online"), bool):
+        return data["online"]
+    return None
+
+
 def _apply_state_data(
     device: HarviaDeviceData,
     data: dict[str, Any],
@@ -1529,8 +1546,9 @@ def _apply_state_data(
         device.timed_start = data["timedStart"] or None
     if "doorOpen" in data:
         device.door_open = _to_bool(data["doorOpen"])
-    if isinstance(data.get("cloudConnected"), bool):
-        device.cloud_connected = data["cloudConnected"]
+    cloud_connected = _extract_cloud_connected(data)
+    if cloud_connected is not None:
+        device.cloud_connected = cloud_connected
     if "fwVersion" in data:
         device.firmware_version = str(data["fwVersion"])
     elif "swVersion" in data:
@@ -1563,7 +1581,9 @@ def _apply_state_data(
     device._last_update = time.monotonic()
     _reconcile_scheduled_wait(device)
     _resolve_fenix_targets(device)
-    if accumulate_energy:
+    if device.cloud_connected is False:
+        device._energy_ts = None
+    elif accumulate_energy:
         _accumulate_energy(device)
 
     if not device.active or not was_active or (
