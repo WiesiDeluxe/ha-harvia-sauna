@@ -20,6 +20,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.harvia_sauna.const import (
+    API_PROVIDER_HARVIAIO,
     API_PROVIDER_MYHARVIA,
     CONF_API_PROVIDER,
     CONF_HEATER_MODEL,
@@ -615,17 +616,15 @@ async def test_xenio_already_offline_at_startup_is_immediately_unavailable(
     hass: HomeAssistant,
 ) -> None:
     """If the very first polled Xenio timestamp is already stale, mark offline immediately."""
-    from datetime import datetime, timezone
+    import time
 
     from homeassistant.const import STATE_UNAVAILABLE
 
-    stale_iso = datetime.fromtimestamp(
-        datetime.now(tz=timezone.utc).timestamp() - 3600, tz=timezone.utc
-    ).isoformat().replace("+00:00", "Z")
+    stale_ms = str(int((time.time() - 3600) * 1000))
 
     api = FakeApi(API_PROVIDER_MYHARVIA)
     api.state_overrides["active"] = 1
-    api.telemetry_overrides.update({"temperature": 109, "heatOn": 1, "timestamp": stale_iso})
+    api.telemetry_overrides.update({"temperature": 109, "heatOn": 1, "timestamp": stale_ms})
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -656,6 +655,7 @@ async def test_offline_xenio_does_not_accumulate_phantom_energy(
     import time
 
     from custom_components.harvia_sauna.const import XENIO_TELEMETRY_STALE_ACTIVE
+    from custom_components.harvia_sauna.coordinator import _apply_telemetry_data
 
     entry, api = await _setup(hass, API_PROVIDER_MYHARVIA)
     coordinator = hass.data[DOMAIN][entry.entry_id]
@@ -675,20 +675,179 @@ async def test_offline_xenio_does_not_accumulate_phantom_energy(
     assert device.energy_kwh == before_kwh
     assert device._energy_ts is None
 
-    # Further polls while still offline add nothing
+    # Offline poll where _apply_telemetry_data actually executes (non-comparable timestamp)
+    # must still skip energy accumulation and leave _energy_ts cleared.
+    api.telemetry_overrides["timestamp"] = None
     await _xenio_poll(hass, coordinator)
+    assert coordinator.is_device_offline(device.device_id)
+    assert device.energy_kwh == before_kwh
+    assert device._energy_ts is None
+
+    # Direct _apply_telemetry_data(..., accumulate_energy=False) guard check
+    device._energy_ts = time.monotonic() - 1800
+    _apply_telemetry_data(device, {"temperature": 109, "heatOn": 1}, accumulate_energy=False)
     assert device.energy_kwh == before_kwh
 
 
-def test_parse_telemetry_timestamp_handles_seconds_ms_iso_and_invalid() -> None:
-    """Parser handles epoch s, epoch ms, ISO-8601 strings, and rejects garbage."""
+def test_parse_telemetry_timestamp_handles_seconds_ms_and_invalid() -> None:
+    """Parser handles numeric epoch s/ms and rejects ISO strings and garbage."""
     from custom_components.harvia_sauna.coordinator import _parse_telemetry_timestamp
 
     assert _parse_telemetry_timestamp(1766490000) == 1766490000.0
     assert _parse_telemetry_timestamp("1766490000000") == 1766490000.0
-    assert _parse_telemetry_timestamp("2026-12-23T10:24:23Z") is not None
-    assert _parse_telemetry_timestamp("2026-12-23T10:24:23+00:00") == _parse_telemetry_timestamp(
-        "2026-12-23T10:24:23Z"
-    )
-    for bad in (None, "", "not-a-date", True, 0, -5, float("nan")):
+    for bad in (
+        None,
+        "",
+        "not-a-date",
+        "2026-12-23T10:24:23Z",
+        "2026-12-23T10:24:23+00:00",
+        True,
+        0,
+        -5,
+        float("nan"),
+        float("inf"),
+    ):
         assert _parse_telemetry_timestamp(bad) is None
+
+
+async def test_legacy_xenio_entry_without_provider_key_turns_unavailable(
+    hass: HomeAssistant,
+) -> None:
+    """Entries created before v2.3.0 (no api_provider key) default to Xenio."""
+    import time
+
+    from homeassistant.const import STATE_UNAVAILABLE
+
+    from custom_components.harvia_sauna.const import XENIO_TELEMETRY_STALE_ACTIVE
+
+    stale_ms = str(int((time.time() - 3600) * 1000))
+    api = FakeApi(API_PROVIDER_MYHARVIA)
+    api.state_overrides["active"] = 1
+    api.telemetry_overrides.update({"temperature": 109, "heatOn": 1, "timestamp": stale_ms})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_USERNAME: "user@example.com",
+            CONF_PASSWORD: "secret",
+            CONF_HEATER_MODEL: "other",
+            CONF_HEATER_POWER: "10.8",
+        },
+        options={},
+        unique_id="user@example.com",
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.harvia_sauna.create_api_client", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+    assert coordinator.is_device_offline(device.device_id)
+    assert hass.states.get("climate.sauna_thermostat").state == STATE_UNAVAILABLE
+
+    # Recover with a fresh frame, then stall again at runtime
+    fresh_ms = str(int(time.time() * 1000))
+    api.telemetry_overrides["timestamp"] = fresh_ms
+    await _xenio_poll(hass, coordinator)
+    assert not coordinator.is_device_offline(device.device_id)
+
+    device._device_frame_ts = time.monotonic() - (XENIO_TELEMETRY_STALE_ACTIVE + 1)
+    await _xenio_poll(hass, coordinator)
+    assert coordinator.is_device_offline(device.device_id)
+    assert hass.states.get("climate.sauna_thermostat").state == STATE_UNAVAILABLE
+
+
+async def test_xenio_offline_guards_cloud_connected_and_missing_timestamp(
+    hass: HomeAssistant,
+) -> None:
+    """Telemetry-age offline check requires cloud_connected is None and timestamp present."""
+    import time
+
+    from custom_components.harvia_sauna.const import XENIO_TELEMETRY_STALE_ACTIVE
+
+    entry, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+
+    ts_ms = int(time.time() * 1000)
+    api.state_overrides["active"] = 1
+    api.telemetry_overrides.update({"temperature": 109, "heatOn": 1, "timestamp": str(ts_ms)})
+    await _xenio_poll(hass, coordinator)
+
+    device._device_frame_ts = time.monotonic() - (XENIO_TELEMETRY_STALE_ACTIVE + 60)
+    assert coordinator.is_device_offline(device.device_id)
+
+    device.cloud_connected = True
+    assert not coordinator.is_device_offline(device.device_id)
+
+    device.cloud_connected = None
+    device.timestamp = None
+    assert not coordinator.is_device_offline(device.device_id)
+
+
+async def test_xenio_future_startup_timestamp_clamps_age_to_zero(
+    hass: HomeAssistant,
+) -> None:
+    """A startup timestamp in the future must clamp age to 0 instead of shifting _device_frame_ts ahead."""
+    import time
+
+    future_ms = str(int((time.time() + 3600) * 1000))
+    api = FakeApi(API_PROVIDER_MYHARVIA)
+    api.state_overrides["active"] = 1
+    api.telemetry_overrides.update({"temperature": 109, "heatOn": 1, "timestamp": future_ms})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_USERNAME: "user@example.com",
+            CONF_PASSWORD: "secret",
+            CONF_API_PROVIDER: API_PROVIDER_MYHARVIA,
+            CONF_HEATER_MODEL: "other",
+            CONF_HEATER_POWER: "10.8",
+        },
+        options={},
+        unique_id="user@example.com",
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.harvia_sauna.create_api_client", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+    assert not coordinator.is_device_offline(device.device_id)
+    assert device._device_frame_ts is not None
+    assert device._device_frame_ts <= time.monotonic() + 1.0
+
+
+async def test_fenix_startup_does_not_seed_device_frame_ts(
+    hass: HomeAssistant,
+) -> None:
+    """Fenix startup must not seed _device_frame_ts from an old telemetry timestamp."""
+    import time
+
+    stale_ms = str(int((time.time() - 7200) * 1000))
+    api = FakeApi(API_PROVIDER_HARVIAIO)
+    api.state_overrides["active"] = 1
+    api.telemetry_overrides.update({"temperature": 80, "heatOn": 1, "timestamp": stale_ms})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_USERNAME: "user@example.com",
+            CONF_PASSWORD: "secret",
+            CONF_API_PROVIDER: API_PROVIDER_HARVIAIO,
+            CONF_HEATER_MODEL: "other",
+            CONF_HEATER_POWER: "10.8",
+        },
+        options={},
+        unique_id="harviaio:user@example.com",
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.harvia_sauna.create_api_client", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    device = next(iter(coordinator.data.devices.values()))
+    assert device.cloud_connected is None
+    assert device._device_frame_ts is None
+    assert not coordinator.is_device_offline(device.device_id)

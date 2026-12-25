@@ -30,6 +30,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api_base import HarviaApiClientBase
+from .api_factory import get_provider_from_entry_data
 from .const import (
     API_PROVIDER_HARVIAIO,
     API_PROVIDER_MYHARVIA,
@@ -1243,7 +1244,10 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         """Whether this entry uses the MyHarvia (Xenio) provider."""
         if self.config_entry is None:
             return False
-        return self.config_entry.data.get(CONF_API_PROVIDER) == API_PROVIDER_MYHARVIA
+        return (
+            get_provider_from_entry_data(self.config_entry.data)
+            == API_PROVIDER_MYHARVIA
+        )
 
     def _is_device_data_offline(self, device: HarviaDeviceData) -> bool:
         """Whether a device appears offline based on cloud state or Xenio telemetry age."""
@@ -1310,26 +1314,12 @@ def _is_stale_telemetry(new_ts: Any, last_ts: Any) -> bool:
 
 
 def _parse_telemetry_timestamp(raw: Any) -> float | None:
-    """Parse a cloud telemetry timestamp (epoch s/ms or ISO 8601) to epoch seconds."""
+    """Parse a numeric cloud telemetry timestamp (epoch s or ms) to epoch seconds."""
     if raw is None or isinstance(raw, bool):
         return None
-    if isinstance(raw, (int, float)):
+    try:
         value = float(raw)
-    elif isinstance(raw, str):
-        text = raw.strip()
-        if not text:
-            return None
-        try:
-            value = float(text)
-        except ValueError:
-            try:
-                dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
-            except ValueError:
-                return None
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            return dt.timestamp()
-    else:
+    except (TypeError, ValueError):
         return None
     if not math.isfinite(value) or value <= 0:
         return None
