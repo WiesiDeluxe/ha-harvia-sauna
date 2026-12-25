@@ -41,6 +41,20 @@ def _no_instance_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
 
 
+@pytest.fixture(autouse=True)
+def _signing_keys(aioclient_mock) -> None:
+    """Building the client also fetches the keys of the user pool.
+
+    That fetch has its own tests in test_cognito_signing_keys.py; here it is
+    answered so that no test reaches for the network.
+    """
+    aioclient_mock.get(
+        "https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_AbCdEfGhI"
+        "/.well-known/jwks.json",
+        json={"keys": [{"kid": "key-1"}]},
+    )
+
+
 async def _cognito(hass: HomeAssistant):
     client = HarviaApiClient(hass, "user@example.com", "secret")
     with patch.object(client, "async_get_endpoints", AsyncMock(return_value=ENDPOINTS)):

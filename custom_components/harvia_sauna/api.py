@@ -33,6 +33,15 @@ HTTP_TIMEOUT = ClientTimeout(total=30)
 COGNITO_CONNECT_TIMEOUT_SEC = 10
 COGNITO_MAX_ATTEMPTS = 2
 
+# After a login pycognito checks the tokens against the public keys of the
+# user pool and fetches those itself, with a second connection to the login
+# server. That connection is outside the limits above and waits 15 s per
+# address: with three dead addresses in front it added 45 s to the login
+# (measured for issue #30). Home Assistant's HTTP client starts the next
+# address after a quarter of a second, so the keys are fetched with it and
+# handed to pycognito. If that fails, pycognito fetches them as before.
+COGNITO_KEYS_TIMEOUT = ClientTimeout(total=10)
+
 from .api_base import HarviaApiClientBase
 from .const import TOKEN_RENEW_MARGIN_SEC
 
@@ -73,7 +82,9 @@ class HarviaApiClient(HarviaApiClientBase):
         if self._token_data is not None:
             return True
 
+        started = time.monotonic()
         client = await self._async_get_cognito_client()
+        prepared = time.monotonic()
 
         try:
             await self._hass.async_add_executor_job(
@@ -98,7 +109,11 @@ class HarviaApiClient(HarviaApiClientBase):
             "id_token": client.id_token,
         }
 
-        _LOGGER.debug("MyHarvia authentication successful")
+        _LOGGER.debug(
+            "MyHarvia authentication successful (preparation %.1f s, login %.1f s)",
+            prepared - started,
+            time.monotonic() - prepared,
+        )
         return True
 
     async def async_check_and_renew_tokens(self) -> None:
@@ -462,7 +477,7 @@ class HarviaApiClient(HarviaApiClientBase):
         user_pool_id = endpoints["users"]["userPoolId"]
         client_id = endpoints["users"]["clientId"]
 
-        self._cognito = await self._hass.async_add_executor_job(
+        cognito = await self._hass.async_add_executor_job(
             partial(
                 Cognito,
                 user_pool_id,
@@ -474,7 +489,32 @@ class HarviaApiClient(HarviaApiClientBase):
             )
         )
         # Set attributes that couldn't be passed as kwargs in positional call
-        self._cognito.username = self._username
-        self._cognito.user_pool_region = MYHARVIA_REGION
+        cognito.username = self._username
+        cognito.user_pool_region = MYHARVIA_REGION
+        await self._async_preload_signing_keys(cognito)
 
-        return self._cognito
+        # Stored only now, so nobody else gets a client that is still without
+        # its keys and would make pycognito fetch them after all.
+        self._cognito = cognito
+        return cognito
+
+    async def _async_preload_signing_keys(self, cognito: Cognito) -> None:
+        """Hand pycognito the signing keys so it does not fetch them itself."""
+        url = f"{cognito.user_pool_url}/.well-known/jwks.json"
+        session = async_get_clientsession(self._hass)
+        try:
+            async with session.get(url, timeout=COGNITO_KEYS_TIMEOUT) as response:
+                response.raise_for_status()
+                keys = await response.json()
+        except Exception as err:  # noqa: BLE001 - pycognito fetches them itself
+            _LOGGER.debug(
+                "Signing keys not preloaded, pycognito fetches them itself: %r", err
+            )
+            return
+        if isinstance(keys, dict) and isinstance(keys.get("keys"), list) and keys["keys"]:
+            cognito.pool_jwk = keys
+        else:
+            _LOGGER.debug(
+                "Signing keys not preloaded, pycognito fetches them itself: "
+                "unexpected answer"
+            )
