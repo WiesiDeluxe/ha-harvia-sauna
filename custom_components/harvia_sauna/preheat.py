@@ -83,10 +83,9 @@ class PreheatScheduler:
         self._planned_start: dt.datetime | None = None
         self._unsub_interval: Any = None
         self._unsub_start: Any = None
-        self._unsub_updates: Any = None
         self._retries = 0
         self._started = False
-        # The heater came on after our start, or was switched off from here
+        # See async_start_answered()
         self._start_answered = False
 
     @property
@@ -273,9 +272,6 @@ class PreheatScheduler:
         if self._unsub_start is not None:
             self._unsub_start()
             self._unsub_start = None
-        if self._unsub_updates is not None:
-            self._unsub_updates()
-            self._unsub_updates = None
 
     def _arm_interval(self) -> None:
         if self._unsub_interval is not None:
@@ -358,24 +354,17 @@ class PreheatScheduler:
             return
         self._started = True
         self._start_answered = False
-        if self._unsub_updates is None:
-            self._unsub_updates = self._coordinator.async_add_listener(
-                self._handle_update
-            )
         await self._async_attempt_start()
 
     @callback
-    def _handle_update(self) -> None:
-        """Remember that the heater came on after our start."""
-        if self._started and self._schedule is not None:
-            device = self._device(self._schedule["device_id"])
-            if device is not None and device.active:
-                self._start_answered = True
+    def async_start_answered(self, device_id: str) -> None:
+        """Do not start this heater again if it is off at the check.
 
-    @callback
-    def async_heater_switched_off(self, device_id: str) -> None:
-        """Do not start again after a switch-off sent from Home Assistant."""
-        if self._started and (self._schedule or {}).get("device_id") == device_id:
+        Called when the cloud reports it on, and when it is switched off from
+        Home Assistant. device.active will not do: the power switch and the
+        thermostat set it before anything is confirmed.
+        """
+        if (self._schedule or {}).get("device_id") == device_id:
             self._start_answered = True
 
     async def _async_attempt_start(self) -> None:
