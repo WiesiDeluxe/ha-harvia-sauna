@@ -31,12 +31,6 @@ KEYS_URL = f"{POOL_URL}/.well-known/jwks.json"
 KEY_ID = "key-1"
 
 
-@pytest.fixture(autouse=True)
-def _no_instance_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Building a boto3 client must not look for AWS credentials on the network."""
-    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
-
-
 @pytest.fixture(scope="module")
 def pool_key() -> rsa.RSAPrivateKey:
     """Stands in for the key the user pool signs its tokens with."""

@@ -12,7 +12,6 @@ from urllib.parse import quote
 import time
 
 import botocore.exceptions
-from botocore.config import Config as BotoConfig
 import jwt
 from pycognito import Cognito
 
@@ -22,27 +21,18 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 HTTP_TIMEOUT = ClientTimeout(total=30)
 
-# The login goes through boto3, not through Home Assistant's HTTP client.
-# boto3 tries the addresses of the login server one after the other and at its
-# defaults waits 60 s for each to connect. On a network that hands out IPv6
-# addresses it cannot reach, the working IPv4 address came last and the setup
-# dialog spun for three and a half minutes without a message (issue #30).
-# With 10 s per address the same login is through in about 30 s. The time the
-# server gets to answer is left at the default: nobody has reported a problem
-# there, and a slow login is better than a failed one.
-COGNITO_CONNECT_TIMEOUT_SEC = 10
-COGNITO_MAX_ATTEMPTS = 2
-
-# After a login pycognito checks the tokens against the public keys of the
-# user pool and fetches those itself, with a second connection to the login
-# server. That connection is outside the limits above and waits 15 s per
-# address: with three dead addresses in front it added 45 s to the login
-# (measured for issue #30). Home Assistant's HTTP client starts the next
-# address after a quarter of a second, so the keys are fetched with it and
-# handed to pycognito. If that fails, pycognito fetches them as before.
+# The login does not go through boto3 any more but through Home Assistant's
+# HTTP client (cognito_http.py, issue #30). One piece was left: after a login
+# pycognito checks the tokens against the public keys of the user pool and
+# fetches those itself, with a connection of its own that waits 15 s for every
+# address that does not answer. With three dead addresses in front that added
+# 45 s to the login (measured). So the keys are fetched with Home Assistant's
+# HTTP client as well and handed to pycognito. If that fails, pycognito
+# fetches them as before.
 COGNITO_KEYS_TIMEOUT = ClientTimeout(total=10)
 
 from .api_base import HarviaApiClientBase
+from .cognito_http import CognitoHttpSession
 from .const import TOKEN_RENEW_MARGIN_SEC
 
 # Cognito InitiateAuth error codes that mean the stored credentials are wrong.
@@ -482,10 +472,8 @@ class HarviaApiClient(HarviaApiClientBase):
                 Cognito,
                 user_pool_id,
                 client_id,
-                botocore_config=BotoConfig(
-                    connect_timeout=COGNITO_CONNECT_TIMEOUT_SEC,
-                    retries={"total_max_attempts": COGNITO_MAX_ATTEMPTS},
-                ),
+                # In place of a boto3 client: see cognito_http.py
+                session=CognitoHttpSession(self._hass),
             )
         )
         # Set attributes that couldn't be passed as kwargs in positional call

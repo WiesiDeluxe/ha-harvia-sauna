@@ -376,7 +376,7 @@ This Integration ──REST──▶ harvia.io API (REST + GraphQL + WebSocket)
 | Issue | Solution |
 |-------|----------|
 | Cannot connect | Verify MyHarvia app credentials, check internet |
-| Xenio: setup or start takes minutes | The login tries the addresses of Amazon's login server one after the other. On a network that hands out IPv6 addresses it cannot reach, each of them is waited for before IPv4 is tried: 10 s each since 2.11.0, 60 s each before. Repair IPv6 on the network or switch it off for Home Assistant (#30) |
+| Xenio: setup or start takes minutes | Up to 2.10.0 the login waited 60 s for every address of Amazon's login server that does not answer. On a network that hands out IPv6 addresses it cannot reach, that added up to minutes, at every start and whenever the login was renewed. Since 2.11.0 the login goes through Home Assistant's own HTTP client, which does not wait for dead addresses. On older versions: update, repair IPv6 on the network or switch it off for Home Assistant (#30) |
 | Entities unavailable | Check Xenio WiFi panel LED, verify WiFi; a warning `Polling failed (n/3)` in the log means Home Assistant could not reach the Harvia cloud (DNS, internet) |
 | Stale data | Check diagnostics for WebSocket status |
 
