@@ -30,6 +30,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api_base import HarviaApiClientBase
+from .api_factory import get_provider_from_entry_data
 from .const import (
     API_PROVIDER_HARVIAIO,
     API_PROVIDER_MYHARVIA,
@@ -69,6 +70,8 @@ from .const import (
     POLL_FAILURES_BEFORE_UNAVAILABLE,
     SCHEDULE_WRITE_HOLD,
     STATE_RECHECK_DELAY,
+    XENIO_TELEMETRY_STALE_ACTIVE,
+    XENIO_TELEMETRY_STALE_IDLE,
     FENIX_SAUNA_STATUS_SCHEDULED,
     SCAN_INTERVAL_FALLBACK,
     WS_STOP_TIMEOUT,
@@ -302,8 +305,9 @@ class HarviaDeviceData:
     _energy_ts: float | None = None  # monotonic time of the last energy step
     _energy_power_w: int = 0  # estimated draw since _energy_ts
     _last_update: float = 0.0  # monotonic timestamp of last data received
-    # Fenix: connectionState.connected as the cloud reports it, None = not
-    # said (Xenio). See HarviaSaunaCoordinator.is_device_offline.
+    # Fenix: connectionState.connected (`cloudConnected`); Xenio: boolean `online`
+    # in getDeviceState / onStateUpdated; None = not reported.
+    # See HarviaSaunaCoordinator.is_device_offline.
     cloud_connected: bool | None = None
     _device_frame_ts: float | None = None  # monotonic time a new frame was last seen
 
@@ -729,21 +733,48 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                     self._record_raw("last_telemetry", device_id, raw_tele[device_id], "poll")
 
                 if seq_before is None or device_data._state_seq == seq_before:
-                    _apply_state_data(device_data, state)
-                else:
-                    _LOGGER.debug(
-                        "Poll: a state push arrived meanwhile, keeping it (%s)",
-                        device_id,
-                    )
+                    polled_connected = _extract_cloud_connected(state)
+                    if polled_connected is not None:
+                        device_data.cloud_connected = polled_connected
+
                 if _is_newer_telemetry(
                     telemetry.get("timestamp"), device_data.timestamp
                 ):
                     # The device sent a frame since the last one seen
                     device_data._device_frame_ts = time.monotonic()
+                elif (
+                    device_data._device_frame_ts is None
+                    and self._is_xenio
+                    and device_data.cloud_connected is None
+                    and telemetry.get("timestamp") is not None
+                ):
+                    # First poll for Xenio when `online` is not reported:
+                    # seed frame age from the cloud timestamp so a device that
+                    # was already offline before startup is flagged at once.
+                    ts_epoch = _parse_telemetry_timestamp(telemetry.get("timestamp"))
+                    if ts_epoch is not None:
+                        age = max(0.0, time.time() - ts_epoch)
+                        device_data._device_frame_ts = time.monotonic() - age
+
+                is_offline = self._is_device_data_offline(device_data)
+                if is_offline:
+                    device_data._energy_ts = None
+
+                if seq_before is None or device_data._state_seq == seq_before:
+                    _apply_state_data(
+                        device_data, state, accumulate_energy=not is_offline
+                    )
+                else:
+                    _LOGGER.debug(
+                        "Poll: a state push arrived meanwhile, keeping it (%s)",
+                        device_id,
+                    )
                 if not _is_stale_telemetry(
                     telemetry.get("timestamp"), device_data.timestamp
                 ):
-                    _apply_telemetry_data(device_data, telemetry)
+                    _apply_telemetry_data(
+                        device_data, telemetry, accumulate_energy=not is_offline
+                    )
                 self._run_session_tracking(device_data)
                 _update_temp_trend(device_data)
                 self._sync_firmware(device_data)
@@ -1258,22 +1289,50 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             return False  # No update yet, trust initial data
         return (time.monotonic() - device._last_update) > DEVICE_STALE_TIMEOUT
 
+    @property
+    def _is_xenio(self) -> bool:
+        """Whether this entry uses the MyHarvia (Xenio) provider."""
+        if self.config_entry is None:
+            return False
+        return (
+            get_provider_from_entry_data(self.config_entry.data)
+            == API_PROVIDER_MYHARVIA
+        )
+
+    def _is_device_data_offline(self, device: HarviaDeviceData) -> bool:
+        """Whether a device appears offline based on cloud state or Xenio telemetry age."""
+        seen = device._device_frame_ts
+        if device.cloud_connected is False:
+            return seen is None or (time.monotonic() - seen) > DEVICE_STALE_TIMEOUT
+        if (
+            self._is_xenio
+            and device.cloud_connected is None
+            and device.timestamp is not None
+            and seen is not None
+        ):
+            timeout = (
+                XENIO_TELEMETRY_STALE_ACTIVE
+                if device.active
+                else XENIO_TELEMETRY_STALE_IDLE
+            )
+            return (time.monotonic() - seen) > timeout
+        return False
+
     def is_device_offline(self, device_id: str) -> bool:
-        """Whether the cloud says the device itself is disconnected (Fenix).
+        """Whether the device itself appears disconnected from the cloud.
 
         The 5-minute poll reads the state the cloud has stored and succeeds
-        also while the heater is offline, so a silent Fenix never turned
-        stale (#16). connectionState.connected is the cloud's
-        own view of the device. A new frame from the device within the stale
-        timeout, pushed or polled, outweighs it: it evidently still sends.
+        also while the heater is offline, so a silent device never turned
+        stale (#16). For Fenix (`connectionState.connected`) and Xenio
+        (`online`), cloud_connected is the cloud's own view (outweighed by a
+        recent device frame). When a Xenio does not report a boolean `online`
+        flag (cloud_connected is None), offline is inferred when no newer
+        telemetry timestamp has arrived within XENIO_TELEMETRY_STALE_ACTIVE
+        (while active) or XENIO_TELEMETRY_STALE_IDLE (while idle).
         """
         if not self.data or device_id not in self.data.devices:
             return False
-        device = self.data.devices[device_id]
-        if device.cloud_connected is not False:
-            return False
-        seen = device._device_frame_ts
-        return seen is None or time.monotonic() - seen > DEVICE_STALE_TIMEOUT
+        return self._is_device_data_offline(self.data.devices[device_id])
 
 
 def local_day() -> str:
@@ -1303,6 +1362,22 @@ def _is_stale_telemetry(new_ts: Any, last_ts: Any) -> bool:
     if new <= 0 or last <= 0 or max(new, last) > 100 * min(new, last):
         return False  # different units: do not guess
     return new <= last
+
+
+def _parse_telemetry_timestamp(raw: Any) -> float | None:
+    """Parse a numeric cloud telemetry timestamp (epoch s or ms) to epoch seconds."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(value) or value <= 0:
+        return None
+    # Harvia providers send milliseconds since epoch (~1.7e12).
+    if value > 1e11:
+        value /= 1000.0
+    return value
 
 
 def _is_newer_telemetry(new_ts: Any, last_ts: Any) -> bool:
@@ -1442,7 +1517,21 @@ def _accumulate_energy(device: HarviaDeviceData, now: float | None = None) -> No
     device._energy_ts = now
 
 
-def _apply_state_data(device: HarviaDeviceData, data: dict[str, Any]) -> None:
+def _extract_cloud_connected(data: dict[str, Any]) -> bool | None:
+    """Extract boolean cloud connectivity from Fenix (`cloudConnected`) or Xenio (`online`)."""
+    if isinstance(data.get("cloudConnected"), bool):
+        return data["cloudConnected"]
+    if isinstance(data.get("online"), bool):
+        return data["online"]
+    return None
+
+
+def _apply_state_data(
+    device: HarviaDeviceData,
+    data: dict[str, Any],
+    *,
+    accumulate_energy: bool = True,
+) -> None:
     """Apply device state (reported) data to the device object."""
     was_active = device.active
     if "displayName" in data:
@@ -1505,8 +1594,9 @@ def _apply_state_data(device: HarviaDeviceData, data: dict[str, Any]) -> None:
             device.timed_start = timed_start
     if "doorOpen" in data:
         device.door_open = _to_bool(data["doorOpen"])
-    if isinstance(data.get("cloudConnected"), bool):
-        device.cloud_connected = data["cloudConnected"]
+    cloud_connected = _extract_cloud_connected(data)
+    if cloud_connected is not None:
+        device.cloud_connected = cloud_connected
     if "fwVersion" in data:
         device.firmware_version = str(data["fwVersion"])
     elif "swVersion" in data:
@@ -1539,7 +1629,10 @@ def _apply_state_data(device: HarviaDeviceData, data: dict[str, Any]) -> None:
     device._last_update = time.monotonic()
     _reconcile_scheduled_wait(device)
     _resolve_fenix_targets(device)
-    _accumulate_energy(device)
+    if device.cloud_connected is False:
+        device._energy_ts = None
+    elif accumulate_energy:
+        _accumulate_energy(device)
 
     if not device.active or not was_active or (
         device._time_to_target_context is not None
@@ -1548,7 +1641,12 @@ def _apply_state_data(device: HarviaDeviceData, data: dict[str, Any]) -> None:
         _clear_native_eta(device)
 
 
-def _apply_telemetry_data(device: HarviaDeviceData, data: dict[str, Any]) -> None:
+def _apply_telemetry_data(
+    device: HarviaDeviceData,
+    data: dict[str, Any],
+    *,
+    accumulate_energy: bool = True,
+) -> None:
     """Apply telemetry (sensor) data to the device object."""
     if "temperature" in data:
         device.current_temp = data["temperature"]
@@ -1623,7 +1721,8 @@ def _apply_telemetry_data(device: HarviaDeviceData, data: dict[str, Any]) -> Non
     device._last_update = time.monotonic()
     _reconcile_scheduled_wait(device)
     _resolve_fenix_targets(device)
-    _accumulate_energy(device)
+    if accumulate_energy:
+        _accumulate_energy(device)
 
     if "timeToTarget" in data:
         _clear_native_eta(device)
