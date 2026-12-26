@@ -12,6 +12,7 @@ from custom_components.harvia_sauna.const import (
     API_PROVIDER_MYHARVIA,
 )
 from custom_components.harvia_sauna.diagnostics import (
+    RAW_REDACT_PATTERN,
     async_get_config_entry_diagnostics,
 )
 
@@ -168,3 +169,56 @@ async def test_raw_payloads_redact_unit_identifiers(hass: HomeAssistant) -> None
     assert msg["macAddr"] == REDACTED and msg["serialNum"] == REDACTED
     assert msg["swVer"] == "2.3.4"
     assert "AABBCCDDEEFF" not in str(diag) and "2527000000" not in str(diag)
+
+
+async def test_raw_payloads_redact_where_the_device_is(hass: HomeAssistant) -> None:
+    """Coordinates, city and addresses of any kind say where and which unit (#18)."""
+    entry, _ = await _setup(hass, API_PROVIDER_HARVIAIO)
+    coordinator = hass.data["harvia_sauna"][entry.entry_id]
+    coordinator.api.last_ws_messages = [
+        {
+            "BT_MAC": "70:AF:00:00:00:01", "wifiMac": "70:AF:00:00:00:02",
+            "btmac": "70:AF:00:00:00:03", "latitude": "61.500001",
+            "longitude": "23.700001", "location": {"lat": 61.5002, "lon": 23.7002},
+            "city": "Tampere", "country": "FI", "accuracy": "100.00",
+            "capacity": 9, "latestData": {"temp": 21},
+        }
+    ]
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    msg = diag["raw_payloads"]["last_websocket_messages"][0]
+    for key in ("BT_MAC", "wifiMac", "btmac", "latitude", "longitude", "city"):
+        assert msg[key] == REDACTED, key
+    assert msg["location"] == {"lat": REDACTED, "lon": REDACTED}
+    assert msg["country"] == "FI" and msg["accuracy"] == "100.00"
+    assert msg["capacity"] == 9 and msg["latestData"] == {"temp": 21}
+    for leaked in ("70:AF", "61.5", "23.7", "Tampere"):
+        assert leaked not in str(diag), leaked
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "BT_MAC", "mac", "MAC", "bt-mac", "wifiMac", "wifiMacAddress", "wifimac",
+        "btmac", "macAddr", "latitude", "Longitude", "lat", "lon", "lng", "gpsLat",
+        "gps_lon", "city", "homeCity", "wifissid", "serialNumber",
+    ],
+)
+def test_keys_that_are_redacted(key: str) -> None:
+    assert RAW_REDACT_PATTERN.search(key)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        # short words inside longer ones
+        "machine", "capacity", "electricity", "velocity", "latestData", "plate",
+        "longPress", "online", "translation", "platform", "panelLongPress",
+        "doorLatch", "wifiMachine",
+        # what the cloud sends and a diagnosis needs
+        "accuracy", "country", "HWID", "espChip", "connected", "createdAt",
+        "deviceId", "statusCodes", "targetTemp", "heatOn", "humidity",
+        "autoLight", "wakeUpTemp", "sleepTempDrop", "batteryOkThreshold",
+    ],
+)
+def test_keys_that_are_kept(key: str) -> None:
+    assert not RAW_REDACT_PATTERN.search(key)

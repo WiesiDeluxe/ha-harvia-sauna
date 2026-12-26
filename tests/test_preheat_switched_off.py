@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.harvia_sauna.const import (
     EVENT_PREHEAT_FAILED,
+    EVENT_PREHEAT_STARTED,
     PREHEAT_START_MAX_RETRIES,
 )
 
@@ -164,6 +165,31 @@ async def test_switching_off_another_heater_does_not_count(
     failed = _failures(hass)
     api, coordinator = await _started(hass, freezer)
     await coordinator.async_request_state_change("another-heater", {"active": 0})
+    await _checks(hass, freezer)
+    assert len(_starts(api)) == PREHEAT_START_MAX_RETRIES
+    assert len(failed) == 1
+
+
+async def test_a_heater_running_at_the_check_is_still_announced(
+    hass: HomeAssistant, freezer
+) -> None:
+    """The report that it came on must not end the plan before the check."""
+    started = []
+    hass.bus.async_listen(EVENT_PREHEAT_STARTED, started.append)
+    api, coordinator = await _started(hass, freezer)
+    await _report(hass, api, coordinator, 1)
+    await _checks(hass, freezer)
+    assert len(started) == 1
+    assert len(_starts(api)) == 1
+    assert coordinator.preheat.ready_at is None
+
+
+async def test_another_command_is_not_a_switch_off(hass: HomeAssistant, freezer) -> None:
+    """Switching the light during that minute says nothing about the heater."""
+    failed = _failures(hass)
+    api, coordinator = await _started(hass, freezer)
+    await coordinator.async_request_state_change(DEVICE_ID, {"light": 1})
+    await _report(hass, api, coordinator, 0)
     await _checks(hass, freezer)
     assert len(_starts(api)) == PREHEAT_START_MAX_RETRIES
     assert len(failed) == 1

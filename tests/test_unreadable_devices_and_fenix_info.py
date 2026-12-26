@@ -260,6 +260,42 @@ async def test_diagnostics_redact_attribute_lists(hass: HomeAssistant) -> None:
     assert attrs[1] == {"key": "name", "value": "Garden sauna"}
 
 
+async def test_diagnostics_redact_where_a_sensor_is(hass: HomeAssistant) -> None:
+    """The list entry of a sauna sensor, keys as in the first one shared (#18)."""
+    entry, _ = await _setup_account(hass, [SENSOR_ID, DEVICE_ID])
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    kept = [
+        {"key": "HWID", "value": "06"},
+        {"key": "accuracy", "value": "100.00"},
+        {"key": "brand", "value": "Harvia"},
+        {"key": "connected", "value": "false"},
+        {"key": "country", "value": "FI"},
+        {"key": "createdAt", "value": "2026-12-26T09:02:29.151Z"},
+        {"key": "espChip", "value": "ESP32C3v0.4"},
+        {"key": "secureBoot", "value": "true"},
+    ]
+    coordinator.unreadable_devices[SENSOR_ID]["list_entry"] = {
+        "name": SENSOR_ID, "type": "SaunaSensor",
+        "attr": [
+            {"key": "BT_MAC", "value": "70:AF:00:00:00:01"},
+            {"key": "city", "value": "Tampere"},
+            {"key": "latitude", "value": "61.500001"},
+            {"key": "longitude", "value": "23.700001"},
+            {"key": "serialNumber", "value": "SN123456"},
+            *kept,
+        ],
+    }
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    attrs = diag["unreadable_devices"][SENSOR_ID]["list_entry"]["attr"]
+    dumped = json.dumps(diag)
+    for leaked in ("70:AF", "Tampere", "61.500001", "23.700001", "SN123456"):
+        assert leaked not in dumped, leaked
+    assert [a["key"] for a in attrs[:5]] == [
+        "BT_MAC", "city", "latitude", "longitude", "serialNumber"
+    ], "the keys stay, so the file still shows what the cloud sends"
+    assert attrs[5:] == kept
+
+
 async def test_xenio_setup_still_retries_on_a_failed_first_poll(
     hass: HomeAssistant,
 ) -> None:

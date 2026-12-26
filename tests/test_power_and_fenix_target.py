@@ -104,6 +104,32 @@ def test_energy_is_integrated_from_state_updates_too() -> None:
     assert device._energy_power_w == 10800
 
 
+async def test_a_state_push_advances_the_energy_estimate(hass: HomeAssistant) -> None:
+    """The push that says the target is reached closes the heat-up phase.
+
+    Without it the five minutes before the push would be counted at the draw
+    of the new state, 0 W, once the next telemetry frame arrives.
+    """
+    import json
+
+    entry, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    api.state_overrides = {"active": 1, "statusCodes": HEATING_UP}
+    api.telemetry_overrides = {"heatOn": 1}
+    await _refresh(hass, entry.entry_id)
+    device = coordinator.data.devices[DEVICE_ID]
+    assert device._energy_power_w == 10800
+    before = device.energy_kwh
+
+    device._energy_ts -= 300  # five minutes of heat-up
+    reported = json.dumps({"deviceId": DEVICE_ID, "statusCodes": TARGET_REACHED})
+    await coordinator._async_handle_ws_update({"onStateUpdated": {"reported": reported}})
+    await hass.async_block_till_done()
+
+    assert round(device.energy_kwh - before, 2) == 0.9
+    assert device._energy_power_w == 0
+
+
 def test_fenix_power_estimate_is_unchanged() -> None:
     """Fenix has no status bits: rated power while heatOn, as before."""
     device = HarviaDeviceData(device_id="d", heater_power=9000)

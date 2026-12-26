@@ -24,9 +24,32 @@ from .coordinator import HarviaSaunaCoordinator
 # redacted by key pattern instead of an explicit list. The Wi-Fi SSID in the
 # device-info websocket message was reported this way (issue #9). The MAC
 # address and serial number identify a single unit and help nobody debug.
+# The device list of a sauna sensor also carries where it is: coordinates,
+# city and a Bluetooth address under BT_MAC, which "mac_addr" did not match
+# (#18, where the reporter had to mask the coordinates by hand).
+
+
+def _key_word(words: str) -> str:
+    """Match one of the words as a whole part of a key.
+
+    "mac" is found in mac, BT_MAC and wifiMac, but not in machine. A plain
+    substring would do for none of the short words: "city" is in capacity
+    and electricity, "lat" in latestData, "lon" in longPress.
+    """
+    capitalised = "|".join(word.capitalize() for word in words.split("|"))
+    return (
+        rf"(?<![a-z])(?:{words})(?![a-z])"
+        rf"|(?-i:[a-z](?:{capitalised})(?![a-z]))"
+    )
+
+
 RAW_REDACT_PATTERN = re.compile(
     r"ssid|passw|token|secret|api[-_]?key|credential|email|username"
-    r"|mac[-_]?addr|serial",
+    r"|mac[-_]?addr|serial"
+    # Harvia also writes keys in one lower-case run (wifissid)
+    r"|(?:wifi|wlan|bt|ble|eth)[-_]?mac(?![a-z])"
+    r"|latitude|longitude"
+    r"|" + _key_word("mac|lat|lon|lng|city"),
     re.IGNORECASE,
 )
 
