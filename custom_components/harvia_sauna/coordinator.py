@@ -554,6 +554,24 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             return None
         return getattr(state, "last_reported", None) or state.last_updated
 
+    def _apply_reported_state(
+        self,
+        device_id: str,
+        device: HarviaDeviceData,
+        state: dict[str, Any],
+        accumulate_energy: bool = True,
+    ) -> None:
+        """Apply a state from the cloud and tell the preheat if the heater is on."""
+        _apply_state_data(device, state, accumulate_energy=accumulate_energy)
+        if "active" in state and device.active:
+            self._note_start_answered(device_id)
+
+    def _note_start_answered(self, device_id: str) -> None:
+        # Not there yet during the first refresh
+        preheat = getattr(self, "preheat", None)
+        if preheat is not None:
+            preheat.async_start_answered(device_id)
+
     def _run_session_tracking(self, device: HarviaDeviceData) -> None:
         """Run session tracking with current options and external sensor."""
         ext_temp = self._get_external_temp_c(device)
@@ -761,8 +779,9 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                     device_data._energy_ts = None
 
                 if seq_before is None or device_data._state_seq == seq_before:
-                    _apply_state_data(
-                        device_data, state, accumulate_energy=not is_offline
+                    self._apply_reported_state(
+                        device_id, device_data, state,
+                        accumulate_energy=not is_offline,
                     )
                 else:
                     _LOGGER.debug(
@@ -926,7 +945,7 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                     if device_id and device_id in self.data.devices:
                         device = self.data.devices[device_id]
                         device._state_seq += 1
-                        _apply_state_data(device, state)
+                        self._apply_reported_state(device_id, device, state)
                         self._record_raw("last_state", device_id, state, "push")
                         self._run_session_tracking(device)
                         updated = True
@@ -1062,6 +1081,8 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             self._apply_schedule_write_locally(device_id, payload["timedStart"])
         if _is_start(payload):
             self._schedule_start_verify()
+        if "active" in payload and not payload["active"]:
+            self._note_start_answered(device_id)
 
     def start_blocked_reason(self, device_id: str) -> str | None:
         """Say why a start would be unsafe, or None if nothing speaks against it.

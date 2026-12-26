@@ -15,6 +15,8 @@ Robustness:
 - after starting, verify after PREHEAT_START_VERIFY_DELAY_SEC and retry up
   to PREHEAT_START_MAX_RETRIES times (Xenio requires panel re-enable after
   a door opening — remote start can silently fail, so this MUST be loud)
+- a heater that came on and was switched off again before that check is
+  left off: that is someone's decision, not a failed start
 - on definitive failure: fire EVENT_PREHEAT_FAILED and create a
   persistent_notification
 - persisted across restarts and re-armed on setup
@@ -29,7 +31,7 @@ import datetime as dt
 import logging
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
     async_call_later,
@@ -83,6 +85,8 @@ class PreheatScheduler:
         self._unsub_start: Any = None
         self._retries = 0
         self._started = False
+        # See async_start_answered()
+        self._start_answered = False
 
     @property
     def buffer_min(self) -> int:
@@ -349,7 +353,19 @@ class PreheatScheduler:
         if self._schedule is None or self._started:
             return
         self._started = True
+        self._start_answered = False
         await self._async_attempt_start()
+
+    @callback
+    def async_start_answered(self, device_id: str) -> None:
+        """Do not start this heater again if it is off at the check.
+
+        Called when the cloud reports it on, and when it is switched off from
+        Home Assistant. device.active will not do: the power switch and the
+        thermostat set it before anything is confirmed.
+        """
+        if (self._schedule or {}).get("device_id") == device_id:
+            self._start_answered = True
 
     async def _async_attempt_start(self) -> None:
         schedule = self._schedule
@@ -389,6 +405,11 @@ class PreheatScheduler:
                     "ready_at": self._schedule["ready_at"].isoformat(),
                 },
             )
+            await self.async_cancel()
+            return
+
+        if self._start_answered:
+            _LOGGER.info("Preheat: heater was switched off again, not restarted")
             await self.async_cancel()
             return
 
