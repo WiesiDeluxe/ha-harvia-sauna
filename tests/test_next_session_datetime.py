@@ -62,6 +62,33 @@ async def test_today_can_be_entered_date_first(hass: HomeAssistant, freezer) -> 
     coordinator.preheat.async_teardown()
 
 
+async def test_the_planned_start_shows_the_target_of_the_plan(
+    hass: HomeAssistant,
+) -> None:
+    """It is fixed when the plan is made, so the thermostat can differ."""
+    _, coordinator = await _prepare(hass)
+    device = coordinator.data.devices[DEVICE_ID]
+
+    def shown() -> float | None:
+        return hass.states.get(_entity(hass, "sensor", "planned_start")).attributes[
+            "target_temp"
+        ]
+
+    assert shown() is None
+    device.target_temp = 80
+    ready_at = dt_util.utcnow() + dt.timedelta(hours=12)
+    await _set(hass, ready_at)
+    assert shown() == 80
+    device.target_temp = 60
+    coordinator.async_update_listeners()
+    assert shown() == 80, "the start will send 80"
+
+    await coordinator.preheat.async_set_schedule(ready_at, 90, DEVICE_ID)
+    assert shown() == 90
+    await coordinator.preheat.async_cancel()
+    assert shown() is None
+
+
 async def test_past_time_cancels_and_the_cancel_action_empties_the_field(
     hass: HomeAssistant,
 ) -> None:

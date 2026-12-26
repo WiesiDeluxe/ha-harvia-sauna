@@ -81,6 +81,7 @@ The two are separate. If both are armed, both can start the heater.
 | Target temperature | Configured target |
 | Remaining time | Session countdown |
 | Estimated heat-up time | Minutes from the current temperature to the target, from the learned heating model (since 2.11.0) — see [below](#estimated-heat-up-time-since-2110) |
+| Planned start | When Home Assistant will switch the heater on for **Next session**. The attributes `ready_at` and `target_temp` show the ready time and the target temperature of the plan |
 | Power (estimated) | Current power draw estimate (W) — see Energy Dashboard note |
 | Energy (estimated) | Cumulative kWh estimate (persisted, Energy Dashboard compatible) |
 | Last session duration | Duration of most recent session |
