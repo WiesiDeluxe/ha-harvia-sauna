@@ -11,6 +11,7 @@ for the login server.
 """
 import asyncio
 import json
+import logging
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -581,6 +582,83 @@ async def test_a_renewal(
         "id_token": renewed["AuthenticationResult"]["IdToken"],
     }
     assert len(aioclient_mock.mock_calls) == 4  # the keys, login, proof, renewal
+
+
+async def test_a_renewal_is_counted_and_written_to_the_log(
+    hass: HomeAssistant,
+    aioclient_mock,
+    keys: dict,
+    pool_key: rsa.RSAPrivateKey,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A renewal that worked left no trace, so nobody could tell whether one
+    had happened (#30)."""
+    aioclient_mock.get(KEYS_URL, json=keys)
+    now = int(time.time())
+    first = _tokens(pool_key, valid_for=60, jti="first", iat=now)
+    first["AuthenticationResult"]["RefreshToken"] = "refresh"
+    renewed = _tokens(pool_key, valid_for=1800, jti="renewed", iat=now)
+    _server(aioclient_mock, CHALLENGE, first, renewed)
+    client = _api(hass)
+
+    before = client.login_status()
+    assert before["logins"] == before["renewals"] == before["failed_renewals"] == 0
+    assert before["token_expires_at"] is None
+    assert before["last_renewal_at"] is None
+
+    await client.async_authenticate()
+    status = client.login_status()
+    assert (status["logins"], status["renewals"]) == (1, 0)
+    assert status["token_lifetime_s"] == 60
+
+    with caplog.at_level(logging.DEBUG, logger="custom_components.harvia_sauna.api"):
+        await client.async_get_id_token()
+        await client.async_get_id_token()  # nothing is due: not another one
+    lines = [r.getMessage() for r in caplog.records if "renewed" in r.getMessage()]
+    assert lines == ["MyHarvia tokens renewed, the new ones are valid for 30 min"]
+
+    status = client.login_status()
+    assert status["logins"] == 1
+    assert status["renewals"] == 1
+    assert status["failed_renewals"] == 0
+    assert status["token_lifetime_s"] == 1800
+    assert status["last_renewal_at"] is not None
+    assert status["token_expires_at"].startswith("20")
+    # Times and counts only
+    told = json.dumps(status)
+    for answer in (first, renewed):
+        for name in ("AccessToken", "IdToken"):
+            assert answer["AuthenticationResult"][name] not in told
+    assert "refresh" not in told
+
+
+async def test_a_failed_renewal_is_counted_and_followed_by_a_login(
+    hass: HomeAssistant, aioclient_mock, keys: dict, pool_key: rsa.RSAPrivateKey
+) -> None:
+    aioclient_mock.get(KEYS_URL, json=keys)
+    first = _tokens(pool_key, valid_for=60, jti="first")
+    first["AuthenticationResult"]["RefreshToken"] = "refresh"
+    second = _tokens(pool_key, jti="second")
+    second["AuthenticationResult"]["RefreshToken"] = "refresh"
+    _server(
+        aioclient_mock,
+        CHALLENGE, first,
+        _error("NotAuthorizedException", "Refresh Token has expired"),
+        CHALLENGE, second,
+    )
+    client = _api(hass)
+
+    await client.async_authenticate()
+    assert await client.async_get_id_token() == second["AuthenticationResult"]["IdToken"]
+
+    status = client.login_status()
+    assert status["logins"] == 2
+    assert status["renewals"] == 0
+    assert status["failed_renewals"] == 1
+    assert status["last_renewal_at"] is None
+    # These stand-in tokens carry no "iat": what is not known is not made up
+    assert status["token_lifetime_s"] is None
+    assert status["token_expires_at"] is not None
 
 
 async def test_a_wrong_password_asks_for_the_credentials(

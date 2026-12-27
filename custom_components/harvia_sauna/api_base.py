@@ -3,7 +3,44 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import UTC, datetime
 from typing import Any, Awaitable, Callable
+
+
+def _iso(epoch: float | None) -> str | None:
+    """An epoch time as UTC text for the diagnostics, or None."""
+    if epoch is None:
+        return None
+    return datetime.fromtimestamp(epoch, UTC).isoformat(timespec="seconds")
+
+
+def describe_login(
+    *,
+    logins: int,
+    renewals: int,
+    failed_renewals: int,
+    last_renewal: float | None,
+    issued: float | None,
+    expires: float | None,
+) -> dict[str, Any]:
+    """Say how the login has gone so far, without anything secret.
+
+    A renewal that works used to leave no trace at all, so nobody could
+    tell it from a token that simply had not expired yet (#30). Times and
+    counts only: no token and no part of one.
+    """
+    lifetime = None
+    if issued is not None and expires is not None:
+        lifetime = round(expires - issued)
+    return {
+        "logins": logins,
+        "renewals": renewals,
+        "failed_renewals": failed_renewals,
+        "last_renewal_at": _iso(last_renewal),
+        "token_issued_at": _iso(issued),
+        "token_expires_at": _iso(expires),
+        "token_lifetime_s": lifetime,
+    }
 
 
 class HarviaApiClientBase(ABC):
@@ -58,6 +95,10 @@ class HarviaApiClientBase(ABC):
     def push_connections_info(self) -> list[dict[str, Any]]:
         """Return push connection info for diagnostics."""
         return []
+
+    def login_status(self) -> dict[str, Any]:
+        """Return logins, renewals and the expiry of the tokens (diagnostics)."""
+        return {}
 
     def ignore_device(self, device_id: str) -> None:
         """Leave a device the integration cannot read out of the push setup."""

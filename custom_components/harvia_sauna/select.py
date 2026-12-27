@@ -28,7 +28,7 @@ async def async_setup_entry(
 
     async_add_entities(
         HarviaProfileSelect(coordinator, device_id)
-        for device_id in coordinator.data.devices
+        for device_id in coordinator.data.controllers
     )
 
 

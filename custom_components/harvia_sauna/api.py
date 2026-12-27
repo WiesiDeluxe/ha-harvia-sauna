@@ -31,7 +31,7 @@ HTTP_TIMEOUT = ClientTimeout(total=30)
 # fetches them as before.
 COGNITO_KEYS_TIMEOUT = ClientTimeout(total=10)
 
-from .api_base import HarviaApiClientBase
+from .api_base import HarviaApiClientBase, describe_login
 from .cognito_http import CognitoHttpSession
 from .const import TOKEN_RENEW_MARGIN_SEC
 
@@ -50,6 +50,26 @@ from .errors import HarviaAuthError, HarviaConnectionError
 _LOGGER = logging.getLogger(__name__)
 
 
+def _token_times(access_token: str | None) -> tuple[float | None, float | None]:
+    """When an access token was issued and when it expires, as epoch times.
+
+    Read from its claims without checking the signature: this is only for
+    the log and the diagnostics, nothing is decided by it.
+    """
+    try:
+        claims = jwt.decode(access_token, options={"verify_signature": False})
+    except Exception:  # noqa: BLE001 - not a token, nothing to report
+        return None, None
+
+    def _epoch(name: str) -> float | None:
+        value = claims.get(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return float(value)
+
+    return _epoch("iat"), _epoch("exp")
+
+
 class HarviaApiClient(HarviaApiClientBase):
     """Client for the MyHarvia Cloud API (Cognito + AppSync GraphQL)."""
 
@@ -66,6 +86,11 @@ class HarviaApiClient(HarviaApiClientBase):
         self._token_data: dict | None = None
         self._user_data: dict | None = None
         self._ws_manager = None
+        # For the diagnostics, see login_status()
+        self._logins = 0
+        self._renewals = 0
+        self._failed_renewals = 0
+        self._last_renewal: float | None = None
 
     async def async_authenticate(self) -> bool:
         """Authenticate with MyHarvia via AWS Cognito."""
@@ -99,6 +124,7 @@ class HarviaApiClient(HarviaApiClientBase):
             "id_token": client.id_token,
         }
 
+        self._logins += 1
         _LOGGER.debug(
             "MyHarvia authentication successful (preparation %.1f s, login %.1f s)",
             prepared - started,
@@ -111,17 +137,21 @@ class HarviaApiClient(HarviaApiClientBase):
         client = await self._async_get_cognito_client()
         await self.async_authenticate()
 
-        def _renew_if_needed() -> None:
+        def _renew_if_needed() -> bool:
             # pycognito's check_token() renews only once the token has already
             # expired — a token that expires seconds after the check is sent
             # expired and gets a 401. Renew ahead of time instead.
             claims = jwt.decode(client.access_token, options={"verify_signature": False})
             if claims.get("exp", 0) - time.time() < TOKEN_RENEW_MARGIN_SEC:
                 client.renew_access_token()
+                return True
+            return False
 
+        renewed = False
         try:
-            await self._hass.async_add_executor_job(_renew_if_needed)
+            renewed = await self._hass.async_add_executor_job(_renew_if_needed)
         except Exception as err:
+            self._failed_renewals += 1
             _LOGGER.debug("Token refresh failed, re-authenticating: %s", err)
             # Force full re-authentication
             self._token_data = None
@@ -134,6 +164,30 @@ class HarviaApiClient(HarviaApiClientBase):
             "refresh_token": client.refresh_token,
             "id_token": client.id_token,
         }
+        if renewed:
+            # A renewal that works used to write nothing, so it could not be
+            # told from a token that had not expired yet (#30).
+            self._renewals += 1
+            self._last_renewal = time.time()
+            _, expires = _token_times(client.access_token)
+            _LOGGER.debug(
+                "MyHarvia tokens renewed, the new ones are valid for %s",
+                f"{(expires - time.time()) / 60:.0f} min"
+                if expires is not None
+                else "an unknown time",
+            )
+
+    def login_status(self) -> dict:
+        """Return logins, renewals and the expiry of the tokens (diagnostics)."""
+        issued, expires = _token_times((self._token_data or {}).get("access_token"))
+        return describe_login(
+            logins=self._logins,
+            renewals=self._renewals,
+            failed_renewals=self._failed_renewals,
+            last_renewal=self._last_renewal,
+            issued=issued,
+            expires=expires,
+        )
 
     def invalidate_tokens(self) -> None:
         """Drop cached tokens so the next request logs in again."""

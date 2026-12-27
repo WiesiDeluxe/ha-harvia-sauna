@@ -260,9 +260,9 @@ class PreheatScheduler:
 
     def _default_device_id(self) -> str | None:
         data = self._coordinator.data
-        if data and data.devices:
-            return next(iter(data.devices))
-        return None
+        # The first heater: a sauna sensor on the account cannot be started
+        controllers = data.controllers if data else {}
+        return next(iter(controllers), None)
 
     def _device(self, device_id: str | None):
         data = self._coordinator.data

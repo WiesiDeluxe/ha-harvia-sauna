@@ -116,6 +116,9 @@
       "wifi_rssi": {
         "name": "WiFi-signaal"
       },
+      "battery_voltage": {
+        "name": "Batterijspanning"
+      },
       "status_codes": {
         "name": "Statuscodes"
       },

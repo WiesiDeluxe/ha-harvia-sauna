@@ -10,6 +10,7 @@ Custom Home Assistant integration for **Harvia sauna heaters** with **Xenio WiFi
 
 - 🌡️ **Climate control** — thermostat with current/target temperature
 - 🔌 **Dual controller support** — Xenio WiFi (myHarvia) and Fenix (harvia.io)
+- 🌡️ **MyHarvia Smart Sauna Sensor** — temperature, humidity, battery and "target reached" of the battery-powered sensor
 - ⚡ **Real-time updates** via WebSocket push — no polling delay
 - 📊 **Session tracking** — duration, max temperature, daily count
 - 🔋 **Energy monitoring** — power (W) and cumulative energy (kWh), persistent across restarts
@@ -97,6 +98,25 @@ Door, Heating active, Steam active, Remote control allowed *(diagnostic; on Xeni
 
 ### Number Controls
 Target humidity, Aroma level, Session time *(Xenio; on Fenix a read-only sensor — see [Session time](#session-time))*
+
+### Sauna sensor (since 2.11.0)
+
+A **MyHarvia Smart Sauna Sensor** on a MyHarvia 2 account is a device of its own. It measures and has nothing to switch, so it gets only these entities, and no command is ever sent to it:
+
+| Entity | Description |
+|--------|-------------|
+| Temperature | Cabin temperature at the sensor |
+| Humidity | Humidity at the sensor |
+| Target temperature | The target set for the sensor in the MyHarvia app (read-only for now) |
+| Time to ready | The sensor's own estimate of the time to the target, taken as minutes like a heater's |
+| Ready | On once the sensor reports that the target is reached |
+| Battery voltage | Volts (diagnostic) |
+| WiFi signal | RSSI (diagnostic) |
+| Cloud connection | Whether the cloud says the sensor is connected (diagnostic) |
+
+Measured on one sensor (firmware 3.0.138, issue #18): while the cabin is warm it sends one measurement a minute, connecting for about a second each time. In a cold cabin it sends nothing, most likely because it sleeps below its wake-up temperature of 40 °C; that is read from two diagnostics files, not from Harvia's documentation. Its entities turn **unavailable** about ten minutes after the last measurement and return with the next one. What *Ready* and the estimate show once the target is reached has not been seen yet.
+
+Sessions, the energy estimate, presets, **Next session**, light sync and Ambilight belong to a heater and ignore the sensor. On an account with only a sensor, the heater model and power asked for during setup are not used.
 
 ## Options (v2.6.0+)
 
@@ -325,6 +345,8 @@ Fenix run state (measured, issue #9): while a scheduled start is pending, the pa
 
 Payloads captured from a push are *partial*: the `onStateUpdated` shape carries only what changed, so fields like `heater`/`steamer` appear in poll captures (or raw in `last_websocket_messages`). Keys that look like secrets, unit identifiers or a location — SSIDs, tokens, credentials, MAC and Bluetooth addresses, serial number, coordinates, city — are redacted wherever they appear, including inside the JSON-encoded strings the cloud nests its payloads in (up to 2.10.0b5 those strings were skipped, so an SSID could still show up). Coordinates, city and the Bluetooth address are redacted since 2.11.0b17; before that, the entry of a sauna sensor under `unreadable_devices` showed them. The device ID is kept, because it is the key the payloads are grouped by. Still read an export before you post it.
 
+`login` shows how the login has gone since the integration was last loaded: the number of logins, of token renewals and of failed renewals, the time of the last renewal, and when the current tokens were issued and expire (times in UTC; no token is included). On a Xenio account each renewal also writes `MyHarvia tokens renewed, the new ones are valid for … min` to the debug log (since 2.11.0; before, a renewal that worked left no trace). A renewal that fails writes `Token refresh failed, re-authenticating`, followed by a new login.
+
 Each raw payload in an export carries `captured_at` and `source` (`poll` or `push`), and the export itself carries `generated_at`. Check them before drawing conclusions: on an active device almost all data arrives by push, and before v2.10.0 the raw payloads were recorded on the polling path only — exports from older versions can be frozen at the last poll while the entities were perfectly up to date.
 
 ### Session time
@@ -346,7 +368,7 @@ The **Session time** number sets how long a session runs — **on Xenio only**. 
 
 Fenix note: remote control on MyHarvia 2 is a paid *Control* tier after a trial. If reading works but starting does not, check the licence in the app before filing a bug.
 
-**MyHarvia Smart Sauna Sensor:** not supported yet. A sensor on a harvia.io account is skipped (since 2.11.0; before, it made the whole setup fail), and what the cloud returns for it is included in the diagnostics download under `unreadable_devices` (issue #18).
+**MyHarvia Smart Sauna Sensor:** supported as a measuring device since 2.11.0, see [Sauna sensor](#sauna-sensor-since-2110) (issue #18). Up to 2.10.0 a sensor on the account made the whole setup fail. A sensor whose state the cloud does not return at all is skipped, listed in the diagnostics download under `unreadable_devices` with what the cloud returns for it, and added by itself once it can be read.
 
 ## Development
 

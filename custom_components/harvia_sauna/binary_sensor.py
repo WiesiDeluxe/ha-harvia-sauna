@@ -108,6 +108,18 @@ BINARY_SENSOR_DESCRIPTIONS: list[HarviaBinarySensorDescription] = [
 ]
 
 
+# A MyHarvia sauna sensor (#18). "Ready" is the sensor's own targetReached,
+# under the key and name a controller uses for its ready flag.
+SAUNA_SENSOR_BINARY_DESCRIPTIONS: list[HarviaBinarySensorDescription] = [
+    HarviaBinarySensorDescription(
+        key="ready",
+        translation_key="ready",
+        icon="mdi:check-circle-outline",
+        value_fn=lambda d: d.target_reached,
+    ),
+]
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -118,7 +130,14 @@ async def async_setup_entry(
     provider = entry.data.get(CONF_API_PROVIDER, API_PROVIDER_MYHARVIA)
 
     entities = []
-    for device_id in coordinator.data.devices:
+    for device_id in coordinator.data.sensors:
+        for description in SAUNA_SENSOR_BINARY_DESCRIPTIONS:
+            entities.append(
+                HarviaBinarySensor(coordinator, device_id, description)
+            )
+        entities.append(HarviaConnectivitySensor(coordinator, device_id))
+
+    for device_id in coordinator.data.controllers:
         for description in BINARY_SENSOR_DESCRIPTIONS:
             # Skip entities not matching the configured API provider
             if description.providers is not None and provider not in description.providers:

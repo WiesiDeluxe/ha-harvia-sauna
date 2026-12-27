@@ -88,7 +88,7 @@ class HarviaLightSync:
 
         # Seed edge detection with current panel state (no initial sync!)
         if self._coordinator.data:
-            for device_id, device in self._coordinator.data.devices.items():
+            for device_id, device in self._coordinator.data.controllers.items():
                 self._last_panel_state[device_id] = device.lights_on
 
         # Panel -> HA: listen to coordinator updates
@@ -127,7 +127,7 @@ class HarviaLightSync:
         """Detect panel light transitions and mirror them to HA lights."""
         if not self._coordinator.data:
             return
-        for device_id, device in self._coordinator.data.devices.items():
+        for device_id, device in self._coordinator.data.controllers.items():
             previous = self._last_panel_state.get(device_id)
             current = device.lights_on
             self._last_panel_state[device_id] = current
@@ -208,7 +208,8 @@ class HarviaLightSync:
         if not self._coordinator.data:
             return
 
-        for device_id, device in self._coordinator.data.devices.items():
+        # Controllers only: a sauna sensor has no light to switch (#18)
+        for device_id, device in self._coordinator.data.controllers.items():
             if device.lights_on == any_on:
                 continue
             self._pending_panel_target[device_id] = any_on

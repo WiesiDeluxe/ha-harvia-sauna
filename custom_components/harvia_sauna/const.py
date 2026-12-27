@@ -36,6 +36,25 @@ POLL_FAILURES_BEFORE_UNAVAILABLE = 3  # consecutive failed polls ridden out on t
 STATE_RECHECK_DELAY = 60  # s telemetry may report heating while the state says off
 SCHEDULE_WRITE_HOLD = 30  # s a schedule replaced by our own write is ignored
 TOKEN_RENEW_MARGIN_SEC = 120      # renew tokens this long before they expire
+# The type harvia.io lists a MyHarvia sauna sensor under. It measures and
+# has no heater, so it gets its own small set of entities (#18).
+DEVICE_TYPE_SAUNA_SENSOR = "SaunaSensor"
+# Entities of a sauna sensor: domain and the part of the unique ID after the
+# device ID. Everything else a sensor has in the entity registry was created
+# while it was still added like a controller (up to 2.11.0b17) and is removed.
+# Humidity and Wi-Fi signal have keys of their own: on a controller they start
+# disabled, and Home Assistant keeps that for an entity with the same unique
+# ID even when it is removed and created again.
+SAUNA_SENSOR_ENTITIES = frozenset({
+    ("sensor", "current_temperature"),
+    ("sensor", "sauna_sensor_humidity"),
+    ("sensor", "target_temperature"),
+    ("sensor", "time_to_ready"),
+    ("sensor", "battery_voltage"),
+    ("sensor", "sauna_sensor_wifi_rssi"),
+    ("binary_sensor", "ready"),
+    ("binary_sensor", "cloud_connection"),
+})
 SCAN_INTERVAL_FALLBACK = 300  # 5 Minuten Fallback-Polling falls WebSocket ausfällt
 # Xenio sends telemetry roughly every 60 s while heating and every 14-15 min
 # while idle. The cloud poll keeps returning cached state after a power cut,

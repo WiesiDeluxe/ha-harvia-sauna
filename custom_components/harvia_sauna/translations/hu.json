@@ -116,6 +116,9 @@
       "wifi_rssi": {
         "name": "WiFi jel"
       },
+      "battery_voltage": {
+        "name": "Elemfeszültség"
+      },
       "status_codes": {
         "name": "Állapotkódok"
       },

@@ -47,7 +47,7 @@ async def async_setup_entry(
     coordinator: HarviaSaunaCoordinator = hass.data[DOMAIN][entry.entry_id]
 
     entities = []
-    for device_id in coordinator.data.devices:
+    for device_id in coordinator.data.controllers:
         entities.append(HarviaThermostat(coordinator, device_id))
 
     async_add_entities(entities)

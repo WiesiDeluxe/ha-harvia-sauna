@@ -21,6 +21,7 @@ from homeassistant.exceptions import (
     ServiceValidationError,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .api_factory import create_api_client, get_provider_from_entry_data
@@ -31,6 +32,7 @@ from .const import (
     CONF_HEATER_POWER,
     DEFAULT_HEATER_POWER_W,
     DOMAIN,
+    SAUNA_SENSOR_ENTITIES,
     SERVICE_CANCEL_PREHEAT,
     SERVICE_READY_AT,
     SERVICE_SET_SESSION,
@@ -160,6 +162,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     scheduler = PreheatScheduler(hass, coordinator, entry)
     coordinator.preheat = scheduler
 
+    _async_remove_controller_entities(hass, entry, coordinator)
+
     # Set up platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -207,6 +211,32 @@ async def _async_update_listener(
 ) -> None:
     """Handle config entry updates (e.g. from reconfigure flow)."""
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+def _async_remove_controller_entities(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: HarviaSaunaCoordinator
+) -> None:
+    """Remove the entities a sauna sensor got while it was added as a controller.
+
+    Up to 2.11.0b17 a sensor that could be read got a thermostat, switches
+    and the rest of a controller (#18). They would linger as unavailable.
+    What a sensor keeps is listed in SAUNA_SENSOR_ENTITIES.
+    """
+    if not coordinator.data:
+        return
+    registry = er.async_get(hass)
+    for device_id in coordinator.data.sensors:
+        prefix = f"{device_id}_"
+        for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
+            if not reg_entry.unique_id.startswith(prefix):
+                continue
+            key = reg_entry.unique_id[len(prefix):]
+            if (reg_entry.domain, key) in SAUNA_SENSOR_ENTITIES:
+                continue
+            _LOGGER.info(
+                "Removing %s: %s is a sauna sensor", reg_entry.entity_id, device_id
+            )
+            registry.async_remove(reg_entry.entity_id)
 
 
 def _apply_heater_power(
@@ -316,7 +346,8 @@ def _async_register_services(hass: HomeAssistant) -> None:
         # No device given: use the first coordinator and its first device
         if coordinators:
             coord = coordinators[0]
-            dev = next(iter(coord.data.devices)) if coord.data and coord.data.devices else None
+            # The first heater: a sauna sensor on the account has no session
+            dev = next(iter(coord.data.controllers), None) if coord.data else None
             return coord, dev
         return None, None
 
@@ -327,6 +358,16 @@ def _async_register_services(hass: HomeAssistant) -> None:
         if coordinator is None or coordinator.preheat is None:
             _LOGGER.error("ready_at: no coordinator for device %s", device_id)
             return
+        planned_for = (
+            coordinator.data.devices.get(resolved) if coordinator.data else None
+        )
+        if resolved is None or (planned_for is not None and planned_for.is_sensor):
+            # Without this the plan was made for a sauna sensor, the only or
+            # the first device of the account, and the start went to it (#18).
+            raise ServiceValidationError(
+                "There is no heater to plan a session for: a sauna sensor "
+                "only measures. Nothing was planned."
+            )
         ready_at = call.data["ready_at"]
         if ready_at.tzinfo is None:
             ready_at = dt_util.as_local(ready_at)

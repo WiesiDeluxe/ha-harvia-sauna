@@ -116,6 +116,9 @@
       "wifi_rssi": {
         "name": "WiFi-signaali"
       },
+      "battery_voltage": {
+        "name": "Pariston jännite"
+      },
       "status_codes": {
         "name": "Tilakoodit"
       },

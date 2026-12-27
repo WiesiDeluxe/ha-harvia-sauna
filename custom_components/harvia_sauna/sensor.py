@@ -18,6 +18,7 @@ from homeassistant.const import (
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
+    UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
@@ -419,6 +420,78 @@ SENSOR_DESCRIPTIONS: list[HarviaSensorDescription] = [
 ]
 
 
+def _rounded(value: float | None, digits: int) -> float | None:
+    """Round a reading; the sensor sends 45.22100067138672."""
+    return None if value is None else round(value, digits)
+
+
+# A MyHarvia sauna sensor (#18): it measures and has nothing to switch, so it
+# gets these and no entity of a controller. Names and translations are the
+# ones a controller uses for the same thing. Humidity and Wi-Fi signal have
+# keys of their own, see SAUNA_SENSOR_ENTITIES. Measured on one sensor
+# (firmware 3.0.138); see _apply_sensor_telemetry.
+SAUNA_SENSOR_DESCRIPTIONS: list[HarviaSensorDescription] = [
+    HarviaSensorDescription(
+        key="current_temperature",
+        translation_key="current_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:thermometer",
+        value_fn=lambda d: _rounded(d.current_temp, 1),
+    ),
+    HarviaSensorDescription(
+        key="sauna_sensor_humidity",
+        translation_key="humidity",
+        native_unit_of_measurement=PERCENTAGE,
+        device_class=SensorDeviceClass.HUMIDITY,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:water-percent",
+        value_fn=lambda d: _rounded(d.humidity, 1),
+    ),
+    # The temperature at which the sensor reports the sauna as ready. Shown
+    # only: whether and how it can be written has not been measured.
+    HarviaSensorDescription(
+        key="target_temperature",
+        translation_key="target_temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        icon="mdi:thermometer-chevron-up",
+        value_fn=lambda d: d.target_temp,
+    ),
+    # The sensor's own estimate (timeToTarget), not the integration's
+    HarviaSensorDescription(
+        key="time_to_ready",
+        translation_key="time_to_ready",
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:timer-sand",
+        value_fn=lambda d: d.reported_time_to_target,
+    ),
+    HarviaSensorDescription(
+        key="battery_voltage",
+        translation_key="battery_voltage",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=2,
+        value_fn=lambda d: _rounded(d.battery_voltage, 2),
+    ),
+    HarviaSensorDescription(
+        key="sauna_sensor_wifi_rssi",
+        translation_key="wifi_rssi",
+        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+        device_class=SensorDeviceClass.SIGNAL_STRENGTH,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:wifi",
+        value_fn=lambda d: d.wifi_rssi,
+    ),
+]
+
+
 RESTORABLE_SESSION_KEYS = {"last_session_duration", "last_session_max_temp", "sessions_today"}
 RESTORABLE_STATS_KEYS = {"last_session_energy", "sessions_week", "records"}
 
@@ -433,7 +506,11 @@ async def async_setup_entry(
     provider = entry.data.get(CONF_API_PROVIDER, API_PROVIDER_MYHARVIA)
 
     entities = []
-    for device_id in coordinator.data.devices:
+    for device_id in coordinator.data.sensors:
+        for description in SAUNA_SENSOR_DESCRIPTIONS:
+            entities.append(HarviaSensor(coordinator, device_id, description))
+
+    for device_id in coordinator.data.controllers:
         for description in SENSOR_DESCRIPTIONS:
             # Skip entities not matching the configured API provider
             if description.providers is not None and provider not in description.providers:

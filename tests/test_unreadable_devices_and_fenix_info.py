@@ -204,15 +204,20 @@ async def test_two_devices_becoming_readable_reload_once(hass: HomeAssistant) ->
 async def test_a_device_without_cabin_telemetry_is_skipped_too(
     hass: HomeAssistant,
 ) -> None:
-    """State readable, telemetry 404: it must not fail the controller's poll."""
+    """State readable, telemetry 404: it must not fail the controller's poll.
+
+    For a device that is not a sauna sensor; a sensor in that state is added
+    (test_sauna_sensor.py).
+    """
+    other = "0f1e2d3c-0000-4000-8000-000000000001"  # listed as a Fenix
     entry, api = await _setup_account(hass, [DEVICE_ID])
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    api.device_ids = [DEVICE_ID, SENSOR_ID]
+    api.device_ids = [DEVICE_ID, other]
     api.no_cabin = set()
     real = api.async_get_latest_device_data
 
     async def telemetry(device_id):
-        if device_id == SENSOR_ID:
+        if device_id == other:
             raise NO_CABIN
         return await real(device_id)
 
@@ -220,7 +225,7 @@ async def test_a_device_without_cabin_telemetry_is_skipped_too(
     await _poll(hass, coordinator)
     assert coordinator._poll_failures == 0
     assert list(coordinator.data.devices) == [DEVICE_ID]
-    assert SENSOR_ID in coordinator.unreadable_devices
+    assert other in coordinator.unreadable_devices
 
 
 async def test_a_failing_probe_does_not_fail_the_poll(hass: HomeAssistant) -> None:

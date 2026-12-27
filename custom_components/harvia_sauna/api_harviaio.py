@@ -15,7 +15,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 HTTP_TIMEOUT = ClientTimeout(total=30)
 
-from .api_base import HarviaApiClientBase
+from .api_base import HarviaApiClientBase, describe_login
+from .const import DEVICE_TYPE_SAUNA_SENSOR
 from .errors import HarviaAuthError, HarviaConnectionError, HarviaNotFoundError
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +42,13 @@ class HarviaIoApiClient(HarviaApiClientBase):
         self._endpoints: dict[str, Any] | None = None
         self._token_data: dict[str, Any] | None = None
         self._token_expires_at: float = 0.0
+        # For the diagnostics, see login_status()
+        self._token_issued_at: float | None = None
+        self._token_lifetime: int | None = None
+        self._logins = 0
+        self._renewals = 0
+        self._failed_renewals = 0
+        self._last_renewal: float | None = None
         self._user_data: dict[str, Any] | None = None
         self._ws_manager = None
         self._devices: list[dict[str, Any]] = []  # Store device list for receiver selection
@@ -403,6 +411,7 @@ class HarviaIoApiClient(HarviaApiClientBase):
                 await self._async_refresh_tokens()
                 return self._token_data["idToken"]
             except Exception as err:
+                self._failed_renewals += 1
                 _LOGGER.debug("Token refresh failed, falling back to full login: %s", err)
                 self._token_data = None
 
@@ -426,6 +435,7 @@ class HarviaIoApiClient(HarviaApiClientBase):
             include_auth=False,
         )
         self._set_token_data(data)
+        self._logins += 1
         _LOGGER.debug("Authentication successful, token expires in %s seconds", data.get("expiresIn"))
 
     async def _async_refresh_tokens(self) -> None:
@@ -447,6 +457,8 @@ class HarviaIoApiClient(HarviaApiClientBase):
         if "refreshToken" not in data and self._token_data.get("refreshToken"):
             data["refreshToken"] = self._token_data["refreshToken"]
         self._set_token_data(data)
+        self._renewals += 1
+        self._last_renewal = time.time()
         _LOGGER.debug("Token refresh successful, new token expires in %s seconds", data.get("expiresIn"))
 
     def _set_token_data(self, data: dict[str, Any]) -> None:
@@ -454,6 +466,24 @@ class HarviaIoApiClient(HarviaApiClientBase):
         self._token_data = data
         expires_in = int(data.get("expiresIn", 3600))
         self._token_expires_at = time.time() + max(expires_in - 60, 60)
+        self._token_issued_at = time.time()
+        self._token_lifetime = expires_in
+
+    def login_status(self) -> dict[str, Any]:
+        """Return logins, renewals and the expiry of the tokens (diagnostics)."""
+        issued = self._token_issued_at if self._token_data else None
+        return describe_login(
+            logins=self._logins,
+            renewals=self._renewals,
+            failed_renewals=self._failed_renewals,
+            last_renewal=self._last_renewal,
+            issued=issued,
+            expires=(
+                issued + self._token_lifetime
+                if issued is not None and self._token_lifetime is not None
+                else None
+            ),
+        )
 
     async def _async_rest_request(
         self,
@@ -784,6 +814,19 @@ def _normalize_telemetry_payload(payload: dict[str, Any]) -> dict[str, Any]:
     for source, target in telemetry_map.items():
         if source in data:
             normalized[target] = data[source]
+
+    if payload.get("type") == DEVICE_TYPE_SAUNA_SENSOR:
+        # A sauna sensor names its Wi-Fi signal rssi and reports its battery
+        # and whether the target is reached (#18). Only for that type: a
+        # Fenix sends rssi in a sub-feed without a measurement, and that
+        # frame has to stay recognisable as one (see the websocket manager).
+        for source, target in (
+            ("rssi", "wifiRSSI"),
+            ("batteryVoltage", "batteryVoltage"),
+            ("targetReached", "targetReached"),
+        ):
+            if source in data:
+                normalized[target] = data[source]
 
     # Door status may arrive via telemetry instead of state on Fenix.
     # Only DIRECT door fields are accepted here: the measurement feed's

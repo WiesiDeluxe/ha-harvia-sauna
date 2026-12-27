@@ -116,6 +116,9 @@
       "wifi_rssi": {
         "name": "WiFi 신호"
       },
+      "battery_voltage": {
+        "name": "배터리 전압"
+      },
       "status_codes": {
         "name": "상태 코드"
       },

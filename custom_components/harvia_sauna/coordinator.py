@@ -38,6 +38,7 @@ from .const import (
     CONF_API_PROVIDER,
     CONF_START_GUARD,
     DEFAULT_START_GUARD,
+    DEVICE_TYPE_SAUNA_SENSOR,
     START_VERIFY_DELAY_SEC,
     COOLDOWN_END_CONFIRM_COUNT,
     COOLDOWN_END_FIXED_TEMP,
@@ -236,6 +237,9 @@ class HarviaDeviceData:
     device_id: str = ""
     display_name: str = "Harvia Sauna"
     firmware_version: str | None = None
+    # The type the cloud's device list gives the device ("Fenix",
+    # "SaunaSensor"); None where the list names none.
+    device_type: str | None = None
 
     # State
     active: bool = False
@@ -283,6 +287,10 @@ class HarviaDeviceData:
     # Telemetry
     wifi_rssi: int | None = None
     timestamp: str | None = None
+    # Sauna sensor only (#18), from its measurement feed
+    battery_voltage: float | None = None
+    target_reached: bool | None = None
+    reported_time_to_target: float | None = None
 
     # Relay counters (for diagnostics)
     ph1_relay_counter: int = 0
@@ -403,6 +411,11 @@ class HarviaDeviceData:
     )
     temp_trend: float | None = None  # °C/min
 
+    @property
+    def is_sensor(self) -> bool:
+        """Whether this is a sauna sensor: it measures and switches nothing."""
+        return self.device_type == DEVICE_TYPE_SAUNA_SENSOR
+
 
 @dataclass
 class SessionOptions:
@@ -455,6 +468,16 @@ class HarviaSaunaData:
 
     devices: dict[str, HarviaDeviceData] = field(default_factory=dict)
     available: bool = True
+
+    @property
+    def controllers(self) -> dict[str, HarviaDeviceData]:
+        """The devices that run a heater, in the order of the device list."""
+        return {i: d for i, d in self.devices.items() if not d.is_sensor}
+
+    @property
+    def sensors(self) -> dict[str, HarviaDeviceData]:
+        """The sauna sensors, which only measure (#18)."""
+        return {i: d for i, d in self.devices.items() if d.is_sensor}
 
 
 class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
@@ -714,16 +737,48 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                 previous = self.data.devices.get(device_id) if self.data else None
                 seq_before = previous._state_seq if previous else None
 
+                device_type = _listed_device_type(device_entry)
+                is_sensor = device_type == DEVICE_TYPE_SAUNA_SENSOR
+                telemetry_read = True
+
                 # Fetch both state and latest telemetry
                 try:
                     state = await self.api.async_get_device_state(device_id)
-                    telemetry = await self.api.async_get_latest_device_data(device_id)
+                    try:
+                        telemetry = await self.api.async_get_latest_device_data(
+                            device_id
+                        )
+                    except HarviaNotFoundError:
+                        if not is_sensor:
+                            raise
+                        # A sauna sensor has no latest data before its first
+                        # measurement: in #18 the state was there and this
+                        # was 404. It is added all the same and stays
+                        # unavailable until it sends something.
+                        telemetry, telemetry_read = {}, False
                 except HarviaNotFoundError as err:
                     if previous is not None:
-                        raise  # read before: an outage like any other
+                        if not is_sensor:
+                            raise  # read before: an outage like any other
+                        # Nobody has seen what the cloud answers for a
+                        # sensor that sleeps. Whatever it is, it must not
+                        # fail the poll of a heater next to it: the sensor
+                        # keeps what it had and turns unavailable by age.
+                        _LOGGER.debug(
+                            "Sauna sensor %s could not be read, keeping its "
+                            "last data: %s", device_id, err,
+                        )
+                        data.devices[device_id] = previous
+                        continue
                     await self._async_note_unreadable(device_entry, err)
                     continue
-                if self.unreadable_devices.pop(device_id, None) is not None:
+                was_unreadable = (
+                    self.unreadable_devices.pop(device_id, None) is not None
+                )
+                # A sauna sensor that turns up after the setup, for example
+                # one paired while Home Assistant runs
+                new_sensor = is_sensor and previous is None and self.data is not None
+                if was_unreadable or new_sensor:
                     # Its entities were never created; only a reload adds them.
                     _LOGGER.info(
                         "%s can be read now - reloading to add it", device_id
@@ -742,12 +797,14 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
                     device_data = self.data.devices[device_id]
                 else:
                     device_data = HarviaDeviceData(device_id=device_id)
+                if device_type is not None:
+                    device_data.device_type = device_type
 
                 raw_state = getattr(self.api, "last_raw_state", {}) or {}
                 raw_tele = getattr(self.api, "last_raw_telemetry", {}) or {}
                 if device_id in raw_state:
                     self._record_raw("last_state", device_id, raw_state[device_id], "poll")
-                if device_id in raw_tele:
+                if telemetry_read and device_id in raw_tele:
                     self._record_raw("last_telemetry", device_id, raw_tele[device_id], "poll")
 
                 if seq_before is None or device_data._state_seq == seq_before:
@@ -1029,6 +1086,20 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             self.hass, self.async_request_refresh(), "harvia_sauna_state_recheck"
         )
 
+    def _refuse_sensor_command(self, device_id: str) -> None:
+        """Send nothing to a sauna sensor.
+
+        It has no heater, light or fan, and nobody has measured what the
+        cloud does with a command addressed to one. Up to 2.11.0b17 a sensor
+        was added like a controller, with switches that would have sent one.
+        """
+        device = self.data.devices.get(device_id) if self.data else None
+        if device is not None and device.is_sensor:
+            raise HomeAssistantError(
+                "This device is a sauna sensor. It only measures, so nothing "
+                "was sent to it."
+            )
+
     async def async_set_active_profile(self, device_id: str, index: int) -> None:
         """Select one of the heater's own profiles (Fenix).
 
@@ -1036,6 +1107,7 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         which one is active. Selecting a profile also applies its target
         temperature/duration, so the climate setpoint changes with it.
         """
+        self._refuse_sensor_command(device_id)
         try:
             await self.api.async_set_active_profile(device_id, index)
         except HarviaAuthError as err:
@@ -1050,6 +1122,7 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
         self, device_id: str, payload: dict[str, Any]
     ) -> None:
         """Send a state change command to a device."""
+        self._refuse_sensor_command(device_id)
         if "onTime" in payload and not self.api.supports_session_duration:
             # Refuse up front: the cloud would apply the other keys first and
             # then fail on the duration, leaving a half-applied request.
@@ -1401,6 +1474,40 @@ def _parse_telemetry_timestamp(raw: Any) -> float | None:
     return value
 
 
+def _listed_device_type(device_entry: dict[str, Any]) -> str | None:
+    """The type the cloud's device list gives a device, if it gives one."""
+    raw = device_entry.get("raw")
+    device_type = raw.get("type") if isinstance(raw, dict) else None
+    return device_type if isinstance(device_type, str) else None
+
+
+def _finite_number(value: Any) -> float | None:
+    """A reading as a float, or None for anything that is not a number."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
+def _apply_sensor_telemetry(device: HarviaDeviceData, data: dict[str, Any]) -> None:
+    """Apply what only a sauna sensor reports (#18).
+
+    Measured on one sensor (firmware 3.0.138) while it was heating up: a
+    frame every 60 s with batteryVoltage 10.4 (volts), targetReached false
+    and timeToTarget 20 (minutes). What the last two say at the target and
+    afterwards has not been seen yet, so they are passed on as they come.
+    """
+    if "batteryVoltage" in data:
+        device.battery_voltage = _finite_number(data["batteryVoltage"])
+    if "targetReached" in data:
+        reached = data["targetReached"]
+        device.target_reached = reached if isinstance(reached, bool) else None
+    if "timeToTarget" in data:
+        minutes = _finite_number(data["timeToTarget"])
+        device.reported_time_to_target = (
+            minutes if minutes is not None and minutes >= 0 else None
+        )
+
+
 def _is_newer_telemetry(new_ts: Any, last_ts: Any) -> bool:
     """Whether a polled frame is provably newer than the last one applied.
 
@@ -1693,6 +1800,8 @@ def _apply_telemetry_data(
         device.wifi_rssi = data["wifiRSSI"]
     if data.get("timestamp") is not None:
         device.timestamp = data["timestamp"]
+    if device.is_sensor:
+        _apply_sensor_telemetry(device, data)
 
     # Relay counters
     for key, attr in [

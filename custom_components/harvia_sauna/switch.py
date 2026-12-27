@@ -115,7 +115,7 @@ async def async_setup_entry(
     provider = entry.data.get(CONF_API_PROVIDER, API_PROVIDER_MYHARVIA)
 
     entities: list = []
-    for device_id in coordinator.data.devices:
+    for device_id in coordinator.data.controllers:
         for description in SWITCH_DESCRIPTIONS:
             entities.append(
                 HarviaSwitch(coordinator, device_id, description)

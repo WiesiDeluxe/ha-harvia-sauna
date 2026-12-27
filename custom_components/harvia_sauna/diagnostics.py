@@ -107,6 +107,7 @@ async def async_get_config_entry_diagnostics(
         for device_id, device in coordinator.data.devices.items():
             devices_info[device_id] = {
                 "display_name": device.display_name,
+                "device_type": device.device_type,
                 "firmware_version": device.firmware_version,
                 "cloud_connected": device.cloud_connected,
                 "active": device.active,
@@ -153,6 +154,12 @@ async def async_get_config_entry_diagnostics(
                 "sessions_today": device.sessions_today,
                 "temp_trend": device.temp_trend,
             }
+            if device.is_sensor:
+                devices_info[device_id].update(
+                    battery_voltage=device.battery_voltage,
+                    target_reached=device.target_reached,
+                    reported_time_to_target=device.reported_time_to_target,
+                )
 
     # Raw API payloads (Fenix/harvia.io client buffers these) — lets users
     # share a single diagnostics download instead of enabling debug logging.
@@ -171,6 +178,8 @@ async def async_get_config_entry_diagnostics(
         "options": dict(entry.options),
         "raw_payloads": raw_payloads,
         "provider": get_provider_from_entry_data(entry.data),
+        # Times and counts, no token: whether a renewal ever ran (#30)
+        "login": coordinator.api.login_status(),
         "coordinator": {
             "last_update_success": coordinator.last_update_success,
             "poll_failures": coordinator._poll_failures,

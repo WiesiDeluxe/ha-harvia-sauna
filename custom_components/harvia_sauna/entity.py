@@ -42,10 +42,16 @@ class HarviaBaseEntity(CoordinatorEntity[HarviaSaunaCoordinator]):
         model_name = HEATER_MODELS.get(model_key, "Harvia Sauna")
         power_kw = config_data.get(CONF_HEATER_POWER, "")
         model_string = f"{model_name} {power_kw} kW" if power_kw else model_name
+        default_name = "Harvia Sauna"
+        if device_data is not None and device_data.is_sensor:
+            # The heater chosen at setup says nothing about a sensor (#18)
+            model_string = "Sauna sensor"
+            default_name = "Harvia Sauna Sensor"
 
         info = DeviceInfo(
             identifiers={(DOMAIN, self._device_id)},
-            name=device_data.display_name if device_data else "Harvia Sauna",
+            # The cloud can report an empty name; the sensor in #18 does
+            name=(device_data.display_name if device_data else "") or default_name,
             manufacturer=MANUFACTURER,
             model=model_string,
         )

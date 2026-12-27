@@ -98,14 +98,14 @@ async def async_setup_entry(
     # (see NUMBER_DESCRIPTIONS). Remove it, or it lingers as "unavailable".
     if provider == API_PROVIDER_HARVIAIO:
         registry = er.async_get(hass)
-        for device_id in coordinator.data.devices:
+        for device_id in coordinator.data.controllers:
             if stale := registry.async_get_entity_id(
                 "number", DOMAIN, f"{device_id}_on_time"
             ):
                 registry.async_remove(stale)
 
     entities = []
-    for device_id in coordinator.data.devices:
+    for device_id in coordinator.data.controllers:
         for description in NUMBER_DESCRIPTIONS:
             # Some limits differ per controller family (see on_time).
             if description.providers is not None and provider not in description.providers:

@@ -62,7 +62,7 @@ async def async_setup_entry(
 
     provider = entry.data.get(CONF_API_PROVIDER, API_PROVIDER_MYHARVIA)
     entities: list[DateTimeEntity] = []
-    for device_id in coordinator.data.devices:
+    for device_id in coordinator.data.controllers:
         entities.append(HarviaNextSessionDateTime(coordinator, device_id))
         if provider == API_PROVIDER_MYHARVIA:
             entities.append(HarviaDeviceScheduleDateTime(coordinator, device_id))

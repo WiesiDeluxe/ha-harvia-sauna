@@ -24,7 +24,7 @@ class _Coordinator:
     """Just what Ambilight reads from the coordinator."""
 
     def __init__(self, device) -> None:
-        self.data = SimpleNamespace(devices={"d": device})
+        self.data = SimpleNamespace(devices={"d": device}, controllers={"d": device})
         self._listeners = []
 
     def async_add_listener(self, cb):

@@ -116,6 +116,9 @@
       "wifi_rssi": {
         "name": "WiFi 信号"
       },
+      "battery_voltage": {
+        "name": "电池电压"
+      },
       "status_codes": {
         "name": "状态码"
       },

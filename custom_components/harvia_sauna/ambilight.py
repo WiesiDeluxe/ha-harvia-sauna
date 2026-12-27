@@ -259,7 +259,7 @@ class HarviaAmbilight:
         data = self._coordinator.data
         if not data:
             return
-        for device in data.devices.values():
+        for device in data.controllers.values():
             session_running = device._session_active or device._cooldown_active
 
             # New session: re-arm after a manual override in the last one
@@ -419,7 +419,7 @@ class HarviaAmbilight:
             return
         if any(
             (d._session_active or d._cooldown_active) and d.ambilight_enabled
-            for d in data.devices.values()
+            for d in data.controllers.values()
         ):
             self.manual_override = True
             _LOGGER.info(
