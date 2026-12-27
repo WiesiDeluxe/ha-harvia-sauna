@@ -103,6 +103,11 @@ class PreheatScheduler:
         return self._schedule["ready_at"] if self._schedule else None
 
     @property
+    def target_temp(self) -> float | None:
+        """Return the temperature the plan heats to, or None."""
+        return self._schedule["target_temp"] if self._schedule else None
+
+    @property
     def planned_start(self) -> dt.datetime | None:
         """Return the computed heater start time, or None."""
         return self._planned_start

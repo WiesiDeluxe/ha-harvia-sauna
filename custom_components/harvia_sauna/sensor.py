@@ -573,8 +573,8 @@ class HarviaPlannedStartSensor(HarviaSensor):
 
     Coordinator-level value (the scheduler lives on the coordinator, not on
     device data), so the value is read from coordinator.preheat. Attributes
-    expose the scheduled ready-at time and the heating-model calibration
-    state for transparency.
+    expose the scheduled ready-at time, its target temperature and the
+    heating-model calibration state for transparency.
     """
 
     @property
@@ -594,6 +594,7 @@ class HarviaPlannedStartSensor(HarviaSensor):
         if scheduler is not None:
             ready_at = scheduler.ready_at
             attrs["ready_at"] = ready_at.isoformat() if ready_at else None
+            attrs["target_temp"] = scheduler.target_temp
             attrs["buffer_min"] = scheduler.buffer_min
         if model is not None:
             attrs["model_calibrated"] = model.calibrated
