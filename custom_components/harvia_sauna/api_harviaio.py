@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -49,6 +50,8 @@ class HarviaIoApiClient(HarviaApiClientBase):
         self._renewals = 0
         self._failed_renewals = 0
         self._last_renewal: float | None = None
+        # One caller at a time, see _async_get_valid_id_token()
+        self._token_lock = asyncio.Lock()
         self._user_data: dict[str, Any] | None = None
         self._ws_manager = None
         self._devices: list[dict[str, Any]] = []  # Store device list for receiver selection
@@ -398,7 +401,19 @@ class HarviaIoApiClient(HarviaApiClientBase):
         self._token_data = None
 
     async def _async_get_valid_id_token(self) -> str:
-        """Return valid ID token, refreshing when required."""
+        """Return valid ID token, refreshing when required, one caller at a time.
+
+        Every request and every websocket ask on their own. Two that came
+        together while the token was due both refreshed it, and two that
+        came together without a token both logged in (found for the Xenio
+        client in #30, the same here in a test). Now the second caller waits
+        and gets what the first one fetched.
+        """
+        async with self._token_lock:
+            return await self._async_get_valid_id_token_locked()
+
+    async def _async_get_valid_id_token_locked(self) -> str:
+        """Return a valid ID token; the caller holds the lock."""
         if (
             self._token_data is not None
             and self._token_data.get("idToken")

@@ -6,9 +6,11 @@ carry the number of logins and renewals and when the tokens expire. The
 Xenio client is covered in test_cognito_http.py, where a login server
 stands in.
 """
+import asyncio
 import json
 from unittest.mock import AsyncMock
 
+import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.harvia_sauna.api_base import describe_login
@@ -17,6 +19,7 @@ from custom_components.harvia_sauna.const import API_PROVIDER_HARVIAIO, DOMAIN
 from custom_components.harvia_sauna.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.harvia_sauna.errors import HarviaConnectionError
 
 from .test_setup import FakeApi, _setup
 
@@ -57,6 +60,96 @@ async def test_the_fenix_client_counts_logins_and_renewals(hass: HomeAssistant) 
     told = json.dumps(status)
     for secret in ("id-1", "id-2", "refresh-1"):
         assert secret not in told
+
+
+def _slow_fenix_client(hass: HomeAssistant, *answers) -> tuple[HarviaIoApiClient, list[str]]:
+    """A Fenix client whose cloud takes a moment to answer, as the real one
+    does. That moment is what lets a second caller in."""
+    client = HarviaIoApiClient(hass, "user@example.com", "secret")
+    client._async_fetch_endpoints = AsyncMock(return_value=ENDPOINTS)
+    waiting = list(answers)
+    asked: list[str] = []
+
+    async def _answer(method, url, json_data=None, include_auth=True):
+        asked.append(url.rsplit("/", 1)[1])
+        answer = waiting.pop(0)
+        await asyncio.sleep(0.05)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    client._async_raw_request = _answer
+    return client, asked
+
+
+async def test_two_fenix_callers_at_once_log_in_and_renew_only_once(
+    hass: HomeAssistant,
+) -> None:
+    """Found for the Xenio client in #30: two callers that found the token
+    due at the same moment both renewed it."""
+    client, asked = _slow_fenix_client(
+        hass,
+        {"idToken": "id-1", "refreshToken": "refresh-1", "expiresIn": 3600},
+        {"idToken": "id-2", "expiresIn": 3600},
+        {"idToken": "one too many", "expiresIn": 3600},
+        {"idToken": "two too many", "expiresIn": 3600},
+    )
+
+    async with asyncio.timeout(10):
+        got = await asyncio.gather(*(client.async_get_id_token() for _ in range(3)))
+    assert got == ["id-1", "id-1", "id-1"]
+    assert asked == ["token"]
+
+    client._token_expires_at = 0  # the token is due
+    async with asyncio.timeout(10):
+        got = await asyncio.gather(*(client.async_get_id_token() for _ in range(3)))
+    assert got == ["id-2", "id-2", "id-2"]
+    assert asked == ["token", "refresh"]
+    status = client.login_status()
+    assert (status["logins"], status["renewals"], status["failed_renewals"]) == (1, 1, 0)
+
+
+async def test_a_fenix_login_that_fails_does_not_keep_the_others_out(
+    hass: HomeAssistant,
+) -> None:
+    client, asked = _slow_fenix_client(
+        hass,
+        HarviaConnectionError("the cloud does not answer"),
+        {"idToken": "id-1", "refreshToken": "refresh-1", "expiresIn": 3600},
+    )
+
+    async with asyncio.timeout(10):
+        first, second = await asyncio.gather(
+            client.async_get_id_token(),
+            client.async_get_id_token(),
+            return_exceptions=True,
+        )
+    assert isinstance(first, HarviaConnectionError)
+    assert second == "id-1"
+    assert asked == ["token", "token"]
+    assert client.login_status()["logins"] == 1
+
+
+async def test_a_fenix_caller_that_is_cancelled_does_not_keep_the_others_out(
+    hass: HomeAssistant,
+) -> None:
+    """Unloading cancels whatever is under way, also in the middle of a login."""
+    client, asked = _slow_fenix_client(
+        hass,
+        {"idToken": "never used", "refreshToken": "refresh-0", "expiresIn": 3600},
+        {"idToken": "id-1", "refreshToken": "refresh-1", "expiresIn": 3600},
+    )
+
+    under_way = asyncio.ensure_future(client.async_get_id_token())
+    await asyncio.sleep(0.01)  # it has asked and waits for the answer
+    assert asked == ["token"]
+    under_way.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await under_way
+
+    async with asyncio.timeout(10):
+        assert await client.async_get_id_token() == "id-1"
+    assert asked == ["token", "token"]
 
 
 async def test_the_fenix_client_counts_a_failed_renewal(hass: HomeAssistant) -> None:

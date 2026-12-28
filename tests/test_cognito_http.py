@@ -661,6 +661,119 @@ async def test_a_failed_renewal_is_counted_and_followed_by_a_login(
     assert status["token_expires_at"] is not None
 
 
+# --- callers that come together (#30) ---------------------------------------
+
+
+def _slow_server(aioclient_mock, pool_key: rsa.RSAPrivateKey, first_valid_for: int) -> None:
+    """A login server that answers by what is asked, after a moment.
+
+    The moment is what lets a second caller in: the real server takes a few
+    tenths of a second. The first login gets tokens valid for
+    first_valid_for seconds, everything after it tokens valid for an hour.
+    """
+    issued = 0
+
+    async def _answer(method, url, data):
+        nonlocal issued
+        await asyncio.sleep(0.05)
+        asked = json.loads(data)
+        if asked.get("AuthFlow") == "USER_SRP_AUTH":
+            body = CHALLENGE
+        else:
+            issued += 1
+            body = _tokens(
+                pool_key,
+                valid_for=first_valid_for if issued == 1 else 3600,
+                jti=f"tokens-{issued}",
+            )
+            if asked.get("AuthFlow") != "REFRESH_TOKEN_AUTH":
+                body["AuthenticationResult"]["RefreshToken"] = "refresh"
+        return AiohttpClientMockResponse(
+            method, url, status=200, response=json.dumps(body).encode()
+        )
+
+    aioclient_mock.post(LOGIN_URL, side_effect=_answer)
+
+
+async def test_two_callers_at_once_renew_only_once(
+    hass: HomeAssistant, aioclient_mock, keys: dict, pool_key: rsa.RSAPrivateKey
+) -> None:
+    """A diagnostics file of #30 showed one login and two renewals where one
+    was due: two callers had found the tokens due at the same moment."""
+    aioclient_mock.get(KEYS_URL, json=keys)
+    _slow_server(aioclient_mock, pool_key, first_valid_for=60)
+    client = _api(hass)
+    await client.async_authenticate()
+
+    async with asyncio.timeout(10):
+        got = await asyncio.gather(
+            client.async_get_id_token(),
+            client.async_get_id_token(),
+            client.async_get_id_token(),
+        )
+
+    renewals = [
+        body for _, body in _sent(aioclient_mock)
+        if body.get("AuthFlow") == "REFRESH_TOKEN_AUTH"
+    ]
+    assert len(renewals) == 1
+    status = client.login_status()
+    assert (status["logins"], status["renewals"], status["failed_renewals"]) == (1, 1, 0)
+    # All three got the renewed token, none the one that was about to expire
+    assert set(got) == {client._token_data["id_token"]}
+    assert jwt.decode(got[0], options={"verify_signature": False})["jti"] == "tokens-2"
+
+
+async def test_two_callers_at_once_log_in_only_once(
+    hass: HomeAssistant, aioclient_mock, keys: dict, pool_key: rsa.RSAPrivateKey
+) -> None:
+    """After the tokens were dropped, the first caller logs in and the others
+    use that login."""
+    aioclient_mock.get(KEYS_URL, json=keys)
+    _slow_server(aioclient_mock, pool_key, first_valid_for=3600)
+    client = _api(hass)
+    await client.async_authenticate()
+    client.invalidate_tokens()
+
+    async with asyncio.timeout(10):
+        got = await asyncio.gather(
+            client.async_get_id_token(),
+            client.async_get_id_token(),
+            client.async_get_id_token(),
+        )
+
+    logins = [
+        body for _, body in _sent(aioclient_mock)
+        if body.get("AuthFlow") == "USER_SRP_AUTH"
+    ]
+    assert len(logins) == 2  # the one of the start and one after the drop
+    status = client.login_status()
+    assert (status["logins"], status["renewals"], status["failed_renewals"]) == (2, 0, 0)
+    assert set(got) == {client._token_data["id_token"]}
+    assert jwt.decode(got[0], options={"verify_signature": False})["jti"] == "tokens-2"
+
+
+async def test_a_login_that_fails_does_not_keep_the_others_out(
+    hass: HomeAssistant, aioclient_mock, keys: dict, pool_key: rsa.RSAPrivateKey
+) -> None:
+    """Whoever waits behind a caller that failed gets a turn of its own."""
+    aioclient_mock.get(KEYS_URL, json=keys)
+    tokens = _tokens(pool_key, jti="after the failure")
+    tokens["AuthenticationResult"]["RefreshToken"] = "refresh"
+    _server(
+        aioclient_mock,
+        _error("InternalErrorException"),
+        CHALLENGE, tokens,
+    )
+    client = _api(hass)
+
+    async with asyncio.timeout(10):
+        with pytest.raises(HarviaConnectionError):
+            await client.async_get_id_token()
+        assert await client.async_get_id_token() == tokens["AuthenticationResult"]["IdToken"]
+    assert client.login_status()["logins"] == 1
+
+
 async def test_a_wrong_password_asks_for_the_credentials(
     hass: HomeAssistant, aioclient_mock, keys: dict
 ) -> None:

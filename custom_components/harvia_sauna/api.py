@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 from functools import partial
 import json
@@ -91,6 +92,8 @@ class HarviaApiClient(HarviaApiClientBase):
         self._renewals = 0
         self._failed_renewals = 0
         self._last_renewal: float | None = None
+        # One caller at a time, see async_check_and_renew_tokens()
+        self._token_lock = asyncio.Lock()
 
     async def async_authenticate(self) -> bool:
         """Authenticate with MyHarvia via AWS Cognito."""
@@ -133,7 +136,20 @@ class HarviaApiClient(HarviaApiClientBase):
         return True
 
     async def async_check_and_renew_tokens(self) -> None:
-        """Check and renew tokens if needed."""
+        """Check and renew tokens if needed, one caller at a time.
+
+        Every request and every websocket asks for a valid token on its own.
+        Two that came together while the tokens were due both found them due
+        and both renewed them: a diagnostics file of #30 showed one login
+        and two renewals where one was due, and a test reproduced it. The
+        same went for the login after the tokens had been dropped. Now the
+        second caller waits and finds what the first one fetched.
+        """
+        async with self._token_lock:
+            await self._async_check_and_renew_tokens()
+
+    async def _async_check_and_renew_tokens(self) -> None:
+        """Check and renew the tokens; the caller holds the lock."""
         client = await self._async_get_cognito_client()
         await self.async_authenticate()
 
