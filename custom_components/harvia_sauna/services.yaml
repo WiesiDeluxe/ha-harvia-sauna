@@ -21,7 +21,7 @@ set_session:
           unit_of_measurement: "°C"
     duration:
       name: Duration
-      description: Session duration in minutes (1-720). Xenio rounds down to whole hours (at least 60). On Fenix it is written to the active heating profile and stays there for later sessions.
+      description: Session duration in minutes (1-720). Xenio rounds down to whole hours (at least 60). On Fenix it is written to the active heating profile and stays stored there; a session that is already running keeps its original duration.
       required: false
       example: 60
       selector:
