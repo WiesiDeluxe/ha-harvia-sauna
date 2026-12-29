@@ -1118,6 +1118,45 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             raise HomeAssistantError(f"Profile change failed: {err}") from err
         await self.async_request_refresh()
 
+    async def async_set_session(
+        self, device_id: str, payload: dict[str, Any], duration: int | None
+    ) -> None:
+        """Apply a set_session call, on Fenix with the duration in the profile."""
+        if duration is not None and self.api.supports_session_duration:
+            # Whole hours, like the number entity and the presets: the
+            # Xenio rounds down itself (90 -> 60, measured).
+            payload = {**payload, "onTime": max(60, (duration // 60) * 60)}
+        elif duration is not None:
+            self._refuse_sensor_command(device_id)
+            # A refused start must not leave a changed duration behind
+            await self._async_check_start_allowed(device_id, payload)
+            # Before the target: the whole profile is written back, and one
+            # read right after a target write could still hold the old target.
+            await self._async_set_profile_duration(device_id, duration)
+        if payload:
+            await self.async_request_state_change(device_id, payload)
+
+    async def _async_set_profile_duration(self, device_id: str, minutes: int) -> None:
+        """Change the duration of the active heating profile (Fenix)."""
+        device = self.data.devices[device_id]
+        index = device.active_profile
+        try:
+            await self.api.async_set_profile_duration(device_id, index, minutes)
+        except HarviaAuthError as err:
+            raise HomeAssistantError(
+                "Duration change rejected by the Harvia cloud (auth), "
+                f"please retry: {err}"
+            ) from err
+        except HarviaConnectionError as err:
+            raise HomeAssistantError(f"Duration change failed: {err}") from err
+        profile = (device.profiles or {}).get(str(index))
+        if profile:
+            # The shadow follows a few seconds later; show it now
+            device.profiles = {
+                **device.profiles, str(index): {**profile, "duration": minutes}
+            }
+        self.async_update_listeners()
+
     async def async_request_state_change(
         self, device_id: str, payload: dict[str, Any]
     ) -> None:

@@ -115,3 +115,11 @@ class HarviaApiClientBase(ABC):
         raise NotImplementedError(
             "This controller does not support device profiles"
         )
+
+    async def async_set_profile_duration(
+        self, device_id: str, index: int, minutes: int
+    ) -> None:
+        """Change the duration stored in a device profile (Fenix only)."""
+        raise NotImplementedError(
+            "This controller does not support device profiles"
+        )

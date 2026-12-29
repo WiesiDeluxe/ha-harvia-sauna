@@ -235,7 +235,7 @@ action: harvia_sauna.set_session
 data:
   device_id: "your_device_id"
   target_temp: 80        # 40–110 °C
-  duration: 60           # 1–720 minutes — Xenio only, refused on Fenix (see Session time)
+  duration: 60           # 1–720 minutes; on Fenix written to the active profile (see Session time)
   active: true           # start/stop
 ```
 
@@ -333,7 +333,7 @@ Fenix panels store four profiles of their own (name, target temperature, humidit
 
 > **Changes during a session:** on the one Fenix where the room temperature was measured, a profile switch or a new target sent from Home Assistant while the heater was running changed the reported target but not the heating; only a change at the panel did (issue #11). Until that is settled, choose the profile or target before you start the heater.
 
-- The integration **selects** a profile; it does not edit one. Profile contents *can* be written through the raw state API — the MyHarvia app writes the complete profile object to `profiles.<n>` via `devicesStatesUpdate` (`shadowName: "C1"`) and the panel applies it within about a second (verified by @fasdav, issue #9). Note the pitfall: the server wraps the `state` argument into `desired` itself, so passing `{"desired": {...}}` lands at `desired.desired.…` and is silently ignored. Editing profiles from the integration is not implemented — a read-modify-write of the whole object would overwrite panel-side changes made in between.
+- The integration **selects** a profile. The only content it edits is the `duration` of the active one, with `harvia_sauna.set_session` (see [Session time](#session-time)). Profile contents are written through the raw state API — the MyHarvia app writes the complete profile object to `profiles.<n>` via `devicesStatesUpdate` (`shadowName: "C1"`) and the panel applies it within about a second (verified by @fasdav, issue #9). Note the pitfall: the server wraps the `state` argument into `desired` itself, so passing `{"desired": {...}}` lands at `desired.desired.…` and is silently ignored. The whole object is read right before the write, so only a panel-side change made between that read and the write could be overwritten. Editing the other profile contents from the integration is not implemented.
 - **Selecting a profile applies its target temperature**, so the climate setpoint follows it. This is why a setpoint written from HA can appear to be overwritten shortly afterwards (issue #9).
 - Changes take 10–15 s to be reflected; send one at a time.
 - The three climate presets are unrelated and unchanged — they are a Home Assistant convenience on both controllers.
@@ -353,7 +353,7 @@ Each raw payload in an export carries `captured_at` and `source` (`poll` or `pus
 
 The **Session time** number sets how long a session runs — **on Xenio only**. Xenio firmware normalises `onTime` to whole hours (measured on two devices, and non-hour values break the MyHarvia app's editor), so the number steps by 60.
 
-**Fenix has no such setpoint.** Its session duration belongs to the heating profile (`profiles.<n>.duration`), the shadow carries no top-level `onTime`, and the cloud rejects the command outright: `Command 'ADJUST_DURATION' is not supported for device type 'Fenix'` (measured, issue #9). On Fenix the integration therefore shows the active profile's duration as a read-only **Session time** sensor; change it on the panel or in the app. A preset's duration is skipped there, and `harvia_sauna.set_session` with a `duration` is refused before anything is written. *2.10.0b5/b6 shipped a Fenix session-time number that could never write and displayed 360 — a default, not a device value. It is removed automatically on upgrade.*
+**Fenix has no such setpoint.** Its session duration belongs to the heating profile (`profiles.<n>.duration`), the shadow carries no top-level `onTime`, and the cloud rejects the command outright: `Command 'ADJUST_DURATION' is not supported for device type 'Fenix'` (measured, issue #9). On Fenix the integration therefore shows the active profile's duration as a read-only **Session time** sensor; change it on the panel, in the app, or with `harvia_sauna.set_session`. The service writes the `duration` into the active heating profile, to the minute, so it also applies to later sessions with that profile. A preset's duration is skipped there. *2.10.0b5/b6 shipped a Fenix session-time number that could never write and displayed 360 — a default, not a device value. It is removed automatically on upgrade.*
 
 ## Controller support matrix
 

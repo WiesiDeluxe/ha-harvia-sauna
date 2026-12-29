@@ -310,14 +310,11 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
         if "target_temp" in call.data:
             payload["targetTemp"] = call.data["target_temp"]
-        if "duration" in call.data:
-            # Whole hours, like the number entity and the presets: the
-            # Xenio rounds down itself (90 -> 60, measured).
-            payload["onTime"] = max(60, (call.data["duration"] // 60) * 60)
+        duration = call.data.get("duration")
         if "active" in call.data:
             payload["active"] = int(call.data["active"])
 
-        if not payload:
+        if not payload and duration is None:
             _LOGGER.warning("set_session called without any parameters")
             return
 
@@ -328,9 +325,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 coordinator.data
                 and device_id in coordinator.data.devices
             ):
-                await coordinator.async_request_state_change(
-                    device_id, payload
-                )
+                await coordinator.async_set_session(device_id, payload, duration)
                 return
 
         _LOGGER.error("Device %s not found in any coordinator", device_id)
