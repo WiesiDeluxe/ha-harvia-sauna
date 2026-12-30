@@ -220,6 +220,12 @@ STATUS_BIT_STOPPED = 1 << 18      # session stopped / interrupted; persists unti
 FENIX_SAUNA_STATUS_IDLE = 0
 FENIX_SAUNA_STATUS_HEATING = 1
 FENIX_SAUNA_STATUS_SCHEDULED = 5
+# A Fenix keeps the session duration in the heating profile, and set_session
+# writes it there (#34). The panel's own editor starts at 30 minutes and
+# goes up in steps of 5 (seen on one FX1104WO). Nobody has tried what a
+# panel does with a value its editor cannot show, so none is written.
+FENIX_DURATION_MIN = 30
+FENIX_DURATION_STEP = 5
 
 STATUS_BITS_KNOWN = {1: "door_open", 3: "remote_allowed", 5: "target_reached",
                      8: "heat_demand", 11: "light", 16: "ready_aux",
