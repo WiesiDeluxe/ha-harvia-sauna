@@ -18,7 +18,12 @@ HTTP_TIMEOUT = ClientTimeout(total=30)
 
 from .api_base import HarviaApiClientBase, describe_login
 from .const import DEVICE_TYPE_SAUNA_SENSOR
-from .errors import HarviaAuthError, HarviaConnectionError, HarviaNotFoundError
+from .errors import (
+    HarviaAuthError,
+    HarviaConnectionError,
+    HarviaLimitError,
+    HarviaNotFoundError,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -242,7 +247,8 @@ class HarviaIoApiClient(HarviaApiClientBase):
         The panel expects the whole profile object, so it is read right
         before the write and only the duration is replaced: an edit made on
         the panel or in the app a moment ago is kept. If another profile has
-        become active meanwhile, nothing is written.
+        become active meanwhile, nothing is written. Nor is a duration above
+        the limit the panel reports in the same state (settings.maxOnTime).
         """
         raw = await self._async_rest_request(
             "device",
@@ -251,6 +257,12 @@ class HarviaIoApiClient(HarviaApiClientBase):
             params={"deviceId": device_id, "subId": "C1"},
         )
         state = raw.get("state") if isinstance(raw.get("state"), dict) else raw
+        limit = _max_on_time(state)
+        if limit is not None and minutes > limit:
+            raise HarviaLimitError(
+                f"{minutes} minutes is above the panel's limit of {limit:g} "
+                "(settings.maxOnTime)"
+            )
         active = state.get("activeProfile")
         if str(active) != str(index):
             raise HarviaConnectionError(
@@ -693,6 +705,24 @@ def _decode_jwt_payload(token: str) -> dict[str, Any]:
         return json.loads(decoded)
     except Exception:
         return {}
+
+
+def _max_on_time(state: dict[str, Any]) -> float | None:
+    """Return the panel's longest on-time in minutes, None if it reports none.
+
+    settings.maxOnTime was 360 on the two Fenix panels seen so far (#9, #34),
+    and one of them shows it as "max on-time 6:00". A panel that reported
+    hours here would have every duration refused, which is the safe side.
+    """
+    settings = state.get("settings")
+    value = settings.get("maxOnTime") if isinstance(settings, dict) else None
+    if isinstance(value, bool):
+        return None
+    try:
+        limit = float(value)
+    except (TypeError, ValueError):
+        return None
+    return limit if limit > 0 else None
 
 
 def _normalize_state_payload(device_id: str, payload: dict[str, Any]) -> dict[str, Any]:

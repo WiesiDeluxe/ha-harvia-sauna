@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.harvia_sauna.api_harviaio import HarviaIoApiClient
 from custom_components.harvia_sauna.const import (
@@ -20,6 +20,7 @@ from custom_components.harvia_sauna.const import (
 from custom_components.harvia_sauna.errors import (
     HarviaAuthError,
     HarviaConnectionError,
+    HarviaLimitError,
 )
 
 from .test_setup import DEVICE_ID, FENIX_PROFILES, _setup
@@ -93,11 +94,15 @@ async def _call(hass: HomeAssistant, **data) -> None:
     await hass.async_block_till_done()
 
 
-@pytest.mark.parametrize("minutes", [15, 75, 90, 720])
+@pytest.mark.parametrize("minutes", [30, 75, 90, 720])
 async def test_duration_goes_to_the_active_profile(
     hass: HomeAssistant, minutes: int
 ) -> None:
-    """To the minute: the whole-hour rounding is a Xenio measurement."""
+    """Not rounded to whole hours: that rounding is a Xenio measurement.
+
+    The upper limit is the panel's own and is checked where the state is
+    read, see test_client_refuses_a_duration_above_the_panel_limit.
+    """
     api, _ = await _fenix(hass)
     await _call(hass, duration=minutes)
     assert api.writes == [(DEVICE_ID, {"profile": 2, "duration": minutes})]
@@ -156,3 +161,113 @@ async def test_xenio_keeps_its_own_command(hass: HomeAssistant) -> None:
     await _call(hass, duration=90, target_temp=80)
     assert api.writes[-1] == (DEVICE_ID, {"targetTemp": 80, "onTime": 60})
     api.async_set_profile_duration.assert_not_awaited()
+
+
+# --- what the panel itself would not take (review of #34) -------------------
+#
+# The panel's editor starts at 30 minutes and steps by 5, and the panel
+# reports its longest on-time as settings.maxOnTime (360 on two panels).
+
+
+@pytest.mark.parametrize("wrapped", [True, False])
+async def test_client_refuses_a_duration_above_the_panel_limit(wrapped: bool) -> None:
+    state = {
+        "activeProfile": 2,
+        "profiles": FENIX_PROFILES,
+        "settings": {"maxOnTime": 360},
+    }
+    client = _client({"state": state} if wrapped else state)
+    with pytest.raises(HarviaLimitError, match="365 minutes .* limit of 360"):
+        await client.async_set_profile_duration("dev", 2, 365)
+    client._async_graphql_request.assert_not_awaited()
+
+
+@pytest.mark.parametrize("limit", [360, 360.0, "360"])
+async def test_client_writes_up_to_the_panel_limit(limit: object) -> None:
+    client = _client(
+        {
+            "activeProfile": 2,
+            "profiles": FENIX_PROFILES,
+            "settings": {"maxOnTime": limit},
+        }
+    )
+    await client.async_set_profile_duration("dev", 2, 360)
+    state = json.loads(client._async_graphql_request.await_args.args[2]["state"])
+    assert state["profiles"]["2"]["duration"] == 360
+
+    with pytest.raises(HarviaLimitError):
+        await client.async_set_profile_duration("dev", 2, 361)
+    assert client._async_graphql_request.await_count == 1
+
+
+async def test_the_limit_is_named_before_a_changed_profile() -> None:
+    """A retry does not help against the limit, so that is what is reported."""
+    client = _client(
+        {
+            "activeProfile": 1,
+            "profiles": FENIX_PROFILES,
+            "settings": {"maxOnTime": 360},
+        }
+    )
+    with pytest.raises(HarviaLimitError):
+        await client.async_set_profile_duration("dev", 2, 400)
+    client._async_graphql_request.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        None,  # no settings in the state at all
+        {},
+        {"maxOnTime": None},
+        {"maxOnTime": 0},
+        {"maxOnTime": -5},
+        {"maxOnTime": True},
+        {"maxOnTime": "six hours"},
+        {"maxOnTime": [360]},
+        "settings",
+    ],
+)
+async def test_client_without_a_usable_limit_writes(settings: object) -> None:
+    """A panel that reports no limit is not held to one we made up."""
+    state: dict = {"activeProfile": 2, "profiles": FENIX_PROFILES}
+    if settings is not None:
+        state["settings"] = settings
+    client = _client({"state": state})
+    await client.async_set_profile_duration("dev", 2, 720)
+    client._async_graphql_request.assert_awaited_once()
+
+
+@pytest.mark.parametrize("minutes", [1, 15, 29, 31, 77, 359])
+async def test_fenix_refuses_what_the_panel_editor_does_not_offer(
+    hass: HomeAssistant, minutes: int
+) -> None:
+    api, _ = await _fenix(hass)
+    with pytest.raises(ServiceValidationError, match="steps of 5.*Nothing was changed"):
+        await _call(hass, duration=minutes, target_temp=80, active=True)
+    assert api.writes == [], "no duration, no target and no start"
+    assert hass.states.get(SENSOR).state == "150"
+
+
+async def test_duration_above_the_panel_limit_stops_the_call(
+    hass: HomeAssistant,
+) -> None:
+    """The refusal is the caller's value, not a fault, and nothing follows it."""
+    api, _ = await _fenix(hass)
+    api.async_set_profile_duration = AsyncMock(
+        side_effect=HarviaLimitError(
+            "400 minutes is above the panel's limit of 360 (settings.maxOnTime)"
+        )
+    )
+    with pytest.raises(
+        ServiceValidationError, match="limit of 360.*Nothing was changed"
+    ):
+        await _call(hass, duration=400, target_temp=80, active=True)
+    assert api.writes == [], "no start with the old duration"
+    assert hass.states.get(SENSOR).state == "150"
+
+
+async def test_xenio_is_not_held_to_the_fenix_steps(hass: HomeAssistant) -> None:
+    _, api = await _setup(hass, API_PROVIDER_MYHARVIA)
+    await _call(hass, duration=77)
+    assert api.writes[-1] == (DEVICE_ID, {"onTime": 60})

@@ -73,6 +73,8 @@ from .const import (
     STATE_RECHECK_DELAY,
     XENIO_TELEMETRY_STALE_ACTIVE,
     XENIO_TELEMETRY_STALE_IDLE,
+    FENIX_DURATION_MIN,
+    FENIX_DURATION_STEP,
     FENIX_SAUNA_STATUS_SCHEDULED,
     SCAN_INTERVAL_FALLBACK,
     WS_STOP_TIMEOUT,
@@ -84,7 +86,12 @@ from .const import (
     SESSION_END_COOLDOWN,
     SESSION_MIN_DURATION_SEC,
 )
-from .errors import HarviaAuthError, HarviaConnectionError, HarviaNotFoundError
+from .errors import (
+    HarviaAuthError,
+    HarviaConnectionError,
+    HarviaLimitError,
+    HarviaNotFoundError,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1128,6 +1135,14 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             payload = {**payload, "onTime": max(60, (duration // 60) * 60)}
         elif duration is not None:
             self._refuse_sensor_command(device_id)
+            if duration < FENIX_DURATION_MIN or duration % FENIX_DURATION_STEP:
+                # Only what the panel's own editor offers (see const.py)
+                raise ServiceValidationError(
+                    f"A Fenix takes a session duration of {FENIX_DURATION_MIN} "
+                    f"minutes or more, in steps of {FENIX_DURATION_STEP}, as "
+                    f"the panel's own editor offers it; {duration} is not one. "
+                    "Nothing was changed."
+                )
             # A refused start must not leave a changed duration behind
             await self._async_check_start_allowed(device_id, payload)
             # Before the target: the whole profile is written back, and one
@@ -1146,6 +1161,11 @@ class HarviaSaunaCoordinator(DataUpdateCoordinator[HarviaSaunaData]):
             raise HomeAssistantError(
                 "Duration change rejected by the Harvia cloud (auth), "
                 f"please retry: {err}"
+            ) from err
+        except HarviaLimitError as err:
+            # The caller's value, not a fault: see _async_check_start_allowed
+            raise ServiceValidationError(
+                f"The session duration was not set: {err}. Nothing was changed."
             ) from err
         except HarviaConnectionError as err:
             raise HomeAssistantError(f"Duration change failed: {err}") from err

@@ -11,3 +11,7 @@ class HarviaConnectionError(Exception):
 
 class HarviaNotFoundError(HarviaConnectionError):
     """The cloud does not have what was asked for (HTTP 404)."""
+
+
+class HarviaLimitError(HarviaConnectionError):
+    """Nothing was sent: the value is beyond a limit the device reports."""

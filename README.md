@@ -235,7 +235,7 @@ action: harvia_sauna.set_session
 data:
   device_id: "your_device_id"
   target_temp: 80        # 40–110 °C
-  duration: 60           # 1–720 minutes; on Fenix written to the active profile (see Session time)
+  duration: 60           # 1–720 minutes; on Fenix 30 or more in steps of 5, written to the active profile (see Session time)
   active: true           # start/stop
 ```
 
@@ -353,7 +353,7 @@ Each raw payload in an export carries `captured_at` and `source` (`poll` or `pus
 
 The **Session time** number sets how long a session runs — **on Xenio only**. Xenio firmware normalises `onTime` to whole hours (measured on two devices, and non-hour values break the MyHarvia app's editor), so the number steps by 60.
 
-**Fenix has no such setpoint.** Its session duration belongs to the heating profile (`profiles.<n>.duration`), the shadow carries no top-level `onTime`, and the cloud rejects the command outright: `Command 'ADJUST_DURATION' is not supported for device type 'Fenix'` (measured, issue #9). On Fenix the integration therefore shows the active profile's duration as a read-only **Session time** sensor; change it on the panel, in the app, or with `harvia_sauna.set_session`. The service writes the `duration` into the active heating profile, to the minute, and it stays stored there. A session that is already running keeps its original duration (measured on one Fenix). A preset's duration is skipped there. *2.10.0b5/b6 shipped a Fenix session-time number that could never write and displayed 360 — a default, not a device value. It is removed automatically on upgrade.*
+**Fenix has no such setpoint.** Its session duration belongs to the heating profile (`profiles.<n>.duration`), the shadow carries no top-level `onTime`, and the cloud rejects the command outright: `Command 'ADJUST_DURATION' is not supported for device type 'Fenix'` (measured, issue #9). On Fenix the integration therefore shows the active profile's duration as a read-only **Session time** sensor; change it on the panel, in the app, or with `harvia_sauna.set_session`. The service writes the `duration` into the active heating profile, and it stays stored there. A session that is already running keeps its original duration (measured on one Fenix). The service takes only what the panel's own editor offers, 30 minutes or more in steps of 5 (seen on one panel), and nothing above the limit the panel reports as `settings.maxOnTime` (360 on the two panels seen); anything else is refused and nothing is written. On that one panel the editor's largest duration was 4:50 at a limit of 6:00, with a heat-up estimate of 1:09 shown beside it. Nobody has tried the values in between. A preset's duration is skipped there. *2.10.0b5/b6 shipped a Fenix session-time number that could never write and displayed 360 — a default, not a device value. It is removed automatically on upgrade.*
 
 ## Controller support matrix
 
